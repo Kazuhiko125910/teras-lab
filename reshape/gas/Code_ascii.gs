@@ -318,7 +318,42 @@ function saveDay_(me, req) {
   };
   ensureHeaders_(SH.record, ['\u76ee\u6a191 \u3044\u307e', '\u76ee\u6a192 \u3044\u307e', '\u76ee\u6a193 \u3044\u307e']);
   upsert_(SH.record, r => String(r['\u4f1a\u54e1ID']) === me.id && fmtDate_(r['\u65e5\u4ed8']) === date, row);
+  if (!me.demo) painAlert_(me, m, row);
   return { ok: true };
+}
+
+// ============ \u3072\u3068\u3053\u3068\u306b\u75db\u307f\u30fb\u4e0d\u8abf\u306e\u8a00\u8449\u304c\u3042\u3063\u305f\u3089Slack\u3078\uff08\u305d\u306e\u65e5\u306e\u30e1\u30cb\u30e5\u30fc\u4ed8\u304d\uff09 ============
+const PAIN_WORDS = /\u75db|\u3044\u305f\u3044|\u3044\u305f\u304f|\u30a4\u30bf|\u3064\u3089|\u8f9b|\u3057\u3073\u308c|\u75fa\u308c|\u9055\u548c\u611f|\u816b\u308c|\u306f\u308c|\u637b\u632b|\u306d\u3093\u3056|\u30ba\u30ad|\u30d4\u30ea\u30d4\u30ea|\u5f35\u308a|\u306f\u308a\u611f|\u3060\u308b|\u3057\u3093\u3069|\u52d5\u304b\u306a|\u4e0a\u304c\u3089\u306a|\u3042\u304c\u3089\u306a/;
+function painAlert_(me, m, row) {
+  try {
+    const note = String(row['\u3072\u3068\u3053\u3068'] || '').trim();
+    if (!note || !PAIN_WORDS.test(note)) return;
+    // \u540c\u3058\u65e5\u306b\u540c\u3058\u5185\u5bb9\u3067\u4fdd\u5b58\u3057\u76f4\u3057\u3066\u3082\u3001\u901a\u77e5\u306f1\u56de\u3060\u3051
+    const cache = CacheService.getScriptCache();
+    const key = 'pain_' + me.id.slice(-12) + '_' + String(row['\u65e5\u4ed8']).replace(/\//g, '');
+    const sig = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, note));
+    if (cache.get(key) === sig) return;
+    cache.put(key, sig, 21600);
+    const c = content_(), st = c.stretch || {}, tr = c.train || {};
+    const t = code => code ? code + '\u300c' + ((st[code] || [])[0] || '') + '\u300d' : '';
+    const tt = code => code + '\u300c' + ((tr[code] || [])[0] || '') + '\u300d';
+    const plan = m ? (m['\u30d7\u30e9\u30f3'] || '') : '';
+    const trains = String(row['\u30c8\u30ec\u30fc\u30cb\u30f3\u30b0'] || '').split('\u30fb').filter(Boolean);
+    notify_('\ud83e\ude79 ' + (m ? m['\u540d\u524d'] : me.id) + '\u3055\u3093\uff08' + plan + '\uff09\u306e\u3072\u3068\u3053\u3068\u306b\u3001\u4f53\u306e\u4e0d\u8abf\u304c\u66f8\u304b\u308c\u3066\u3044\u307e\u3059\n'
+      + '\u65e5\u4ed8\uff1a' + row['\u65e5\u4ed8'] + '\uff08DAY' + row['DAY'] + '\u30fb\u7b2c' + row['\u9031'] + '\u9031\uff09\n'
+      + '\u30b9\u30c8\u30ec\u30c3\u30c1\uff1a' + ([t(row['\u30b9\u30c8\u30ec\u30c3\u30c1\u2460']), t(row['\u30b9\u30c8\u30ec\u30c3\u30c1\u2461'])].filter(Boolean).join('\uff0f') || '\u30c1\u30a7\u30c3\u30af\u306a\u3057') + '\n'
+      + '\u30c8\u30ec\u30fc\u30cb\u30f3\u30b0\uff1a' + (trains.length ? trains.map(tt).join('\uff0f') : '\u30c1\u30a7\u30c3\u30af\u306a\u3057') + '\n'
+      + '\u3072\u3068\u3053\u3068\uff1a' + note + '\n'
+      + '<' + ADMIN_URL + '|\u7ba1\u7406\u8005\u30da\u30fc\u30b8>\u3067\u524d\u5f8c\u306e\u8a18\u9332\u3082\u78ba\u8a8d\u3067\u304d\u307e\u3059');
+  } catch (e) { Logger.log('painAlert_\uff1a' + e.message); }
+}
+
+// \u7ba1\u7406\u8005\u30da\u30fc\u30b8\u7528\uff1a\u4eca\u65e5\u30fb\u6628\u65e5\u306e\u30e1\u30cb\u30e5\u30fc\u3092\u51fa\u3059\u305f\u3081\u306e\u756a\u53f7\u2192\u30bf\u30a4\u30c8\u30eb
+function adminMenu_() {
+  const c = content_(), st = {}, tr = {};
+  Object.keys(c.stretch || {}).forEach(k => { st[k] = c.stretch[k][0]; });
+  Object.keys(c.train || {}).forEach(k => { tr[k] = c.train[k][0]; });
+  return { stretch: st, train: tr, daily: (c.daily || []).map(d => [d[3], d[4]]), roadmap: (c.roadmap || []).map(r => [r.week, r.train]) };
 }
 
 function saveGoal_(me, req) {
@@ -813,7 +848,7 @@ function adminData_(req) {
     const ce = courseEnd_(r);
     return { member: m, records: mine.slice(-60), photos: ph, months: mo, goalLog: gl, weeks: recordWeeks_(r, recs), courseEnd: ce ? ymd_(ce) : '', courseOver: courseOver_(r) };
   });
-  return { ok: true, today: today, members: members, sheetUrl: ss_().getUrl() };
+  return { ok: true, today: today, members: members, menu: adminMenu_(), sheetUrl: ss_().getUrl() };
 }
 
 // \u76ee\u6a19\u306e\u78ba\u8a8d\uff08\u78ba\u5b9a\u30fb\u898b\u76f4\u3057\u3092\u304a\u9858\u3044\u30fb\u9762\u8ac7\u3067\u76f8\u8ac7\uff09\u3092\u7ba1\u7406\u8005\u30da\u30fc\u30b8\u304b\u3089\u8a18\u9332\u3059\u308b

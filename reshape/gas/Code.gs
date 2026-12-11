@@ -318,7 +318,42 @@ function saveDay_(me, req) {
   };
   ensureHeaders_(SH.record, ['目標1 いま', '目標2 いま', '目標3 いま']);
   upsert_(SH.record, r => String(r['会員ID']) === me.id && fmtDate_(r['日付']) === date, row);
+  if (!me.demo) painAlert_(me, m, row);
   return { ok: true };
+}
+
+// ============ ひとことに痛み・不調の言葉があったらSlackへ（その日のメニュー付き） ============
+const PAIN_WORDS = /痛|いたい|いたく|イタ|つら|辛|しびれ|痺れ|違和感|腫れ|はれ|捻挫|ねんざ|ズキ|ピリピリ|張り|はり感|だる|しんど|動かな|上がらな|あがらな/;
+function painAlert_(me, m, row) {
+  try {
+    const note = String(row['ひとこと'] || '').trim();
+    if (!note || !PAIN_WORDS.test(note)) return;
+    // 同じ日に同じ内容で保存し直しても、通知は1回だけ
+    const cache = CacheService.getScriptCache();
+    const key = 'pain_' + me.id.slice(-12) + '_' + String(row['日付']).replace(/\//g, '');
+    const sig = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, note));
+    if (cache.get(key) === sig) return;
+    cache.put(key, sig, 21600);
+    const c = content_(), st = c.stretch || {}, tr = c.train || {};
+    const t = code => code ? code + '「' + ((st[code] || [])[0] || '') + '」' : '';
+    const tt = code => code + '「' + ((tr[code] || [])[0] || '') + '」';
+    const plan = m ? (m['プラン'] || '') : '';
+    const trains = String(row['トレーニング'] || '').split('・').filter(Boolean);
+    notify_('🩹 ' + (m ? m['名前'] : me.id) + 'さん（' + plan + '）のひとことに、体の不調が書かれています\n'
+      + '日付：' + row['日付'] + '（DAY' + row['DAY'] + '・第' + row['週'] + '週）\n'
+      + 'ストレッチ：' + ([t(row['ストレッチ①']), t(row['ストレッチ②'])].filter(Boolean).join('／') || 'チェックなし') + '\n'
+      + 'トレーニング：' + (trains.length ? trains.map(tt).join('／') : 'チェックなし') + '\n'
+      + 'ひとこと：' + note + '\n'
+      + '<' + ADMIN_URL + '|管理者ページ>で前後の記録も確認できます');
+  } catch (e) { Logger.log('painAlert_：' + e.message); }
+}
+
+// 管理者ページ用：今日・昨日のメニューを出すための番号→タイトル
+function adminMenu_() {
+  const c = content_(), st = {}, tr = {};
+  Object.keys(c.stretch || {}).forEach(k => { st[k] = c.stretch[k][0]; });
+  Object.keys(c.train || {}).forEach(k => { tr[k] = c.train[k][0]; });
+  return { stretch: st, train: tr, daily: (c.daily || []).map(d => [d[3], d[4]]), roadmap: (c.roadmap || []).map(r => [r.week, r.train]) };
 }
 
 function saveGoal_(me, req) {
@@ -813,7 +848,7 @@ function adminData_(req) {
     const ce = courseEnd_(r);
     return { member: m, records: mine.slice(-60), photos: ph, months: mo, goalLog: gl, weeks: recordWeeks_(r, recs), courseEnd: ce ? ymd_(ce) : '', courseOver: courseOver_(r) };
   });
-  return { ok: true, today: today, members: members, sheetUrl: ss_().getUrl() };
+  return { ok: true, today: today, members: members, menu: adminMenu_(), sheetUrl: ss_().getUrl() };
 }
 
 // 目標の確認（確定・見直しをお願い・面談で相談）を管理者ページから記録する
