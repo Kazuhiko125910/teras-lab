@@ -7,6 +7,7 @@
  * \u30b9\u30af\u30ea\u30d7\u30c8\u30d7\u30ed\u30d1\u30c6\u30a3\uff08\u30d7\u30ed\u30b8\u30a7\u30af\u30c8\u306e\u8a2d\u5b9a \u2192 \u30b9\u30af\u30ea\u30d7\u30c8 \u30d7\u30ed\u30d1\u30c6\u30a3\uff09
  *   LINE_CHANNEL_ID   \u2026 LINE\u30ed\u30b0\u30a4\u30f3\u306e\u30c1\u30e3\u30cd\u30ebID\uff08\u6570\u5b57\uff09
  *   ADMIN_KEY         \u2026 \u7ba1\u7406\u8005\u30da\u30fc\u30b8\u306e\u5408\u8a00\u8449\uff08\u52a0\u85e4\u3055\u3093\u304c\u81ea\u5206\u3067\u6c7a\u3081\u308b\uff09
+ *   ADMIN_LINE_IDS    \u2026 LINE\u30ed\u30b0\u30a4\u30f3\u3067\u7ba1\u7406\u8005\u30da\u30fc\u30b8\u3092\u958b\u3051\u308bLINE\u30a2\u30ab\u30a6\u30f3\u30c8\u306e\u4f1a\u54e1ID\uff08U \u304b\u3089\u59cb\u307e\u308b\u3002\u8907\u6570\u306f\u30ab\u30f3\u30de\u533a\u5207\u308a\uff09
  *   ANTHROPIC_API_KEY \u2026 \u98df\u4e8b\u30b5\u30dd\u30fc\u30c8\u306b\u4f7f\u3046AI\u306e\u30ad\u30fc\uff08\u52a0\u85e4\u3055\u3093\u304c\u81ea\u5206\u3067\u5165\u529b\uff09
  *   PHOTO_FOLDER_ID   \u2026 setup \u3067\u81ea\u52d5\u4f5c\u6210\uff08\u59ff\u52e2\u5199\u771f\u306e\u4fdd\u5b58\u5148\u30d5\u30a9\u30eb\u30c0\uff09
  *   LINE_MESSAGING_TOKEN \u2026 \u516c\u5f0fLINE\uff08Messaging API\uff09\u306e\u9577\u671f\u30c1\u30e3\u30cd\u30eb\u30a2\u30af\u30bb\u30b9\u30c8\u30fc\u30af\u30f3\uff08\u6bce\u6708\u306e\u898b\u76f4\u3057\u30ea\u30de\u30a4\u30f3\u30c9\u7528\uff09
@@ -788,7 +789,14 @@ function supportReminderText_(r, x) {
 // ============ \u7ba1\u7406\u8005 ============
 function checkAdmin_(req) {
   const k = prop_('ADMIN_KEY');
-  if (!k || String(req.adminKey || '') !== k) throw new Error('admin_denied');
+  if (k && req.adminKey && String(req.adminKey) === k) return;
+  // LINE\u30ed\u30b0\u30a4\u30f3\uff1aADMIN_LINE_IDS \u306b\u66f8\u3044\u305fLINE\u30a2\u30ab\u30a6\u30f3\u30c8\u3060\u3051\u901a\u3059\uff08\u4f1a\u54e1\u3068\u3057\u3066\u767b\u9332\u3055\u308c\u3066\u3044\u3066\u3082OK\uff09
+  const ids = String(prop_('ADMIN_LINE_IDS') || '').split(/[,\s\u3001]+/).filter(Boolean);
+  if (req.idToken && ids.length) {
+    const me = identify_({ idToken: req.idToken });
+    if (ids.indexOf(me.id) >= 0) return;
+  }
+  throw new Error('admin_denied');
 }
 
 function adminData_(req) {
@@ -840,7 +848,7 @@ function adminPhoto_(req) {
 function setup() {
   const ss = ss_();
   const step = (label, fn) => { try { fn(); Logger.log('OK  ' + label); } catch (e) { Logger.log('NG  ' + label + '\uff1a' + e.message); } };
-  step('\u30d7\u30ed\u30d1\u30c6\u30a3\u306e\u67a0', () => ['LINE_CHANNEL_ID', 'ADMIN_KEY', 'ANTHROPIC_API_KEY', 'LINE_MESSAGING_TOKEN', 'SLACK_WEBHOOK_URL'].forEach(k => { if (prop_(k) === null) PropertiesService.getScriptProperties().setProperty(k, ''); }));
+  step('\u30d7\u30ed\u30d1\u30c6\u30a3\u306e\u67a0', () => ['LINE_CHANNEL_ID', 'ADMIN_KEY', 'ADMIN_LINE_IDS', 'ANTHROPIC_API_KEY', 'LINE_MESSAGING_TOKEN', 'SLACK_WEBHOOK_URL'].forEach(k => { if (prop_(k) === null) PropertiesService.getScriptProperties().setProperty(k, ''); }));
   step('\u898b\u51fa\u3057\u306e\u8ffd\u52a0', () => {
     ensureHeaders_(SH.member, ['\u76ee\u6a19\u306e\u671f'].concat(JUDGE_HEAD, REMIND_HEAD, ['\u30b5\u30dd\u30fc\u30c8\u671f\u9650']));
     ensureHeaders_(SH.goalLog, GOAL_HEAD);

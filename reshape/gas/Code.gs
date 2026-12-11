@@ -7,6 +7,7 @@
  * スクリプトプロパティ（プロジェクトの設定 → スクリプト プロパティ）
  *   LINE_CHANNEL_ID   … LINEログインのチャネルID（数字）
  *   ADMIN_KEY         … 管理者ページの合言葉（加藤さんが自分で決める）
+ *   ADMIN_LINE_IDS    … LINEログインで管理者ページを開けるLINEアカウントの会員ID（U から始まる。複数はカンマ区切り）
  *   ANTHROPIC_API_KEY … 食事サポートに使うAIのキー（加藤さんが自分で入力）
  *   PHOTO_FOLDER_ID   … setup で自動作成（姿勢写真の保存先フォルダ）
  *   LINE_MESSAGING_TOKEN … 公式LINE（Messaging API）の長期チャネルアクセストークン（毎月の見直しリマインド用）
@@ -788,7 +789,14 @@ function supportReminderText_(r, x) {
 // ============ 管理者 ============
 function checkAdmin_(req) {
   const k = prop_('ADMIN_KEY');
-  if (!k || String(req.adminKey || '') !== k) throw new Error('admin_denied');
+  if (k && req.adminKey && String(req.adminKey) === k) return;
+  // LINEログイン：ADMIN_LINE_IDS に書いたLINEアカウントだけ通す（会員として登録されていてもOK）
+  const ids = String(prop_('ADMIN_LINE_IDS') || '').split(/[,\s、]+/).filter(Boolean);
+  if (req.idToken && ids.length) {
+    const me = identify_({ idToken: req.idToken });
+    if (ids.indexOf(me.id) >= 0) return;
+  }
+  throw new Error('admin_denied');
 }
 
 function adminData_(req) {
@@ -840,7 +848,7 @@ function adminPhoto_(req) {
 function setup() {
   const ss = ss_();
   const step = (label, fn) => { try { fn(); Logger.log('OK  ' + label); } catch (e) { Logger.log('NG  ' + label + '：' + e.message); } };
-  step('プロパティの枠', () => ['LINE_CHANNEL_ID', 'ADMIN_KEY', 'ANTHROPIC_API_KEY', 'LINE_MESSAGING_TOKEN', 'SLACK_WEBHOOK_URL'].forEach(k => { if (prop_(k) === null) PropertiesService.getScriptProperties().setProperty(k, ''); }));
+  step('プロパティの枠', () => ['LINE_CHANNEL_ID', 'ADMIN_KEY', 'ADMIN_LINE_IDS', 'ANTHROPIC_API_KEY', 'LINE_MESSAGING_TOKEN', 'SLACK_WEBHOOK_URL'].forEach(k => { if (prop_(k) === null) PropertiesService.getScriptProperties().setProperty(k, ''); }));
   step('見出しの追加', () => {
     ensureHeaders_(SH.member, ['目標の期'].concat(JUDGE_HEAD, REMIND_HEAD, ['サポート期限']));
     ensureHeaders_(SH.goalLog, GOAL_HEAD);
