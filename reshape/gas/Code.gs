@@ -125,7 +125,7 @@ function memberOut_(r) {
   })).filter(g => g.label);
   return {
     id: String(r['会員ID']), name: String(r['名前'] || ''), plan: String(r['プラン'] || ''), status: String(r['利用'] || ''),
-    zoomAt: fmtDateTime_(r['次のZoom']), zoomLink: String(r['次のZoomリンク（VIPのみ）'] || ''),
+    zoomAt: sheetDateTime_(r['次のZoom']), zoomLink: String(r['次のZoomリンク（VIPのみ）'] || ''),
     coach: String(r['担当からのひとこと'] || ''),
     paid: fmtDate_(r['支払日（起算日）']), start: fmtDate_(r['開始日（DAY1）']),
     end3: fmtDate_(r['3ヶ月の日（支払日から）']), end6: fmtDate_(r['6ヶ月の日（支払日から）']),
@@ -1170,6 +1170,17 @@ function fmtDate_(v) {
 function fmtDateTime_(v) {
   if (!v) return '';
   if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy/MM/dd HH:mm');
+  return String(v).trim().replace(/-/g, '/');
+}
+// シートのセルに入れた日時を、シートで見えているとおりに読む。
+// このスプレッドシートのタイムゾーンは America/Los_Angeles、スクリプトは Asia/Tokyo で17時間ずれるため、
+// 「シートに 12/15 20:00 と入れたのに会員の画面は 12/16 13:00」になるのを防ぐ。
+// ※ コードの中で作った日時（new Date() など）には使わない。そちらは日本時間（TZ）で扱う。
+let SHEET_TZ_ = null;
+function sheetTz_() { if (!SHEET_TZ_) { try { SHEET_TZ_ = ss_().getSpreadsheetTimeZone(); } catch (e) { SHEET_TZ_ = TZ; } } return SHEET_TZ_; }
+function sheetDateTime_(v) {
+  if (!v) return '';
+  if (v instanceof Date) return Utilities.formatDate(v, sheetTz_(), 'yyyy/MM/dd HH:mm');
   return String(v).trim().replace(/-/g, '/');
 }
 function fileId_(v) { const m = String(v || '').match(/[-\w]{25,}/); return m ? m[0] : ''; }

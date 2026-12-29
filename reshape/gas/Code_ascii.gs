@@ -125,7 +125,7 @@ function memberOut_(r) {
   })).filter(g => g.label);
   return {
     id: String(r['\u4f1a\u54e1ID']), name: String(r['\u540d\u524d'] || ''), plan: String(r['\u30d7\u30e9\u30f3'] || ''), status: String(r['\u5229\u7528'] || ''),
-    zoomAt: fmtDateTime_(r['\u6b21\u306eZoom']), zoomLink: String(r['\u6b21\u306eZoom\u30ea\u30f3\u30af\uff08VIP\u306e\u307f\uff09'] || ''),
+    zoomAt: sheetDateTime_(r['\u6b21\u306eZoom']), zoomLink: String(r['\u6b21\u306eZoom\u30ea\u30f3\u30af\uff08VIP\u306e\u307f\uff09'] || ''),
     coach: String(r['\u62c5\u5f53\u304b\u3089\u306e\u3072\u3068\u3053\u3068'] || ''),
     paid: fmtDate_(r['\u652f\u6255\u65e5\uff08\u8d77\u7b97\u65e5\uff09']), start: fmtDate_(r['\u958b\u59cb\u65e5\uff08DAY1\uff09']),
     end3: fmtDate_(r['3\u30f6\u6708\u306e\u65e5\uff08\u652f\u6255\u65e5\u304b\u3089\uff09']), end6: fmtDate_(r['6\u30f6\u6708\u306e\u65e5\uff08\u652f\u6255\u65e5\u304b\u3089\uff09']),
@@ -1170,6 +1170,17 @@ function fmtDate_(v) {
 function fmtDateTime_(v) {
   if (!v) return '';
   if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy/MM/dd HH:mm');
+  return String(v).trim().replace(/-/g, '/');
+}
+// \u30b7\u30fc\u30c8\u306e\u30bb\u30eb\u306b\u5165\u308c\u305f\u65e5\u6642\u3092\u3001\u30b7\u30fc\u30c8\u3067\u898b\u3048\u3066\u3044\u308b\u3068\u304a\u308a\u306b\u8aad\u3080\u3002
+// \u3053\u306e\u30b9\u30d7\u30ec\u30c3\u30c9\u30b7\u30fc\u30c8\u306e\u30bf\u30a4\u30e0\u30be\u30fc\u30f3\u306f America/Los_Angeles\u3001\u30b9\u30af\u30ea\u30d7\u30c8\u306f Asia/Tokyo \u306717\u6642\u9593\u305a\u308c\u308b\u305f\u3081\u3001
+// \u300c\u30b7\u30fc\u30c8\u306b 12/15 20:00 \u3068\u5165\u308c\u305f\u306e\u306b\u4f1a\u54e1\u306e\u753b\u9762\u306f 12/16 13:00\u300d\u306b\u306a\u308b\u306e\u3092\u9632\u3050\u3002
+// \u203b \u30b3\u30fc\u30c9\u306e\u4e2d\u3067\u4f5c\u3063\u305f\u65e5\u6642\uff08new Date() \u306a\u3069\uff09\u306b\u306f\u4f7f\u308f\u306a\u3044\u3002\u305d\u3061\u3089\u306f\u65e5\u672c\u6642\u9593\uff08TZ\uff09\u3067\u6271\u3046\u3002
+let SHEET_TZ_ = null;
+function sheetTz_() { if (!SHEET_TZ_) { try { SHEET_TZ_ = ss_().getSpreadsheetTimeZone(); } catch (e) { SHEET_TZ_ = TZ; } } return SHEET_TZ_; }
+function sheetDateTime_(v) {
+  if (!v) return '';
+  if (v instanceof Date) return Utilities.formatDate(v, sheetTz_(), 'yyyy/MM/dd HH:mm');
   return String(v).trim().replace(/-/g, '/');
 }
 function fileId_(v) { const m = String(v || '').match(/[-\w]{25,}/); return m ? m[0] : ''; }
