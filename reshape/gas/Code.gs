@@ -960,8 +960,11 @@ function adminMenu_() {
 
 // ============ 管理シートの「記録の修正」スイッチ ============
 // 会員シートの「記録の修正」を「許可する」にした瞬間に、「記録の修正 期限」へ24時間後を入れる。
-// 空に戻すと期限も消えて、すぐ閉じる。シートを手で編集したときに自動で動く（トリガーの設定は不要）。
-function onEdit(e) {
+// 空に戻すと期限も消えて、すぐ閉じる。
+// ※ このスクリプトはスプレッドシートに紐づいていない独立したプロジェクトなので、
+//    簡易トリガーの onEdit は動かない。初回だけ setupFixTrigger() を1回実行して、
+//    インストール型のトリガーを作る必要がある（作れば以後はタブを切り替えるだけで動く）。
+function fixSwitch_(e) {
   try {
     if (!e || !e.range) return;
     const sh = e.range.getSheet();
@@ -976,6 +979,16 @@ function onEdit(e) {
     const until = on ? Utilities.formatDate(new Date(Date.now() + 24 * 60 * 60 * 1000), TZ, 'yyyy/MM/dd HH:mm') : '';
     sh.getRange(e.range.getRow(), cEnd).setValue(until);
   } catch (err) { /* シートの編集そのものは止めない */ }
+}
+function onSheetEdit(e) { fixSwitch_(e); } // インストール型トリガーから呼ばれる
+function onEdit(e) { fixSwitch_(e); }      // スプレッドシートに紐づけた場合の簡易トリガー用（いまは動かない）
+
+/** 初回だけ実行：シートの編集を見張るトリガーを作る（すでにあれば何もしない） */
+function setupFixTrigger() {
+  const has = ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'onSheetEdit');
+  if (has) { Logger.log('「記録の修正」のトリガーはすでにあります。設定は不要です'); return; }
+  ScriptApp.newTrigger('onSheetEdit').forSpreadsheet(SHEET_ID).onEdit().create();
+  Logger.log('「記録の修正」のトリガーを作りました。これ以降は、会員シートで「許可する」を選ぶと期限が自動で入ります');
 }
 
 // ============ 点検（会員シートのおかしいところを知らせる） ============
