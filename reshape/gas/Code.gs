@@ -13,7 +13,7 @@
  *   LINE_MESSAGING_TOKEN … 公式LINE（Messaging API）の長期チャネルアクセストークン（毎月の見直しリマインド用）
  *   SLACK_WEBHOOK_URL … Slackの通知先（Incoming Webhook のURL。目標の設定・変更、延長保証の測定、目標未記入、サポート終了のお知らせ）
  */
-
+ 
 const TZ = 'Asia/Tokyo';
 const SOURCE_180DAY_ID = '1jRhfGPH2k3RBxXAUSmE5n5QETlXbu_eAlw9JUzHtkXM'; // 180日プログラム（毎日のストレッチの割り当て元）
 const SOURCE_180DAY_GID = 1146111468;
@@ -28,18 +28,18 @@ const GOAL_HEAD = ['会員ID', '名前', '変更日', '期', '目標1', '目標1
 const GOAL_CHECK = ['確認待ち', '確定', '見直しをお願い', '面談で相談'];
 // 延長保証（契約書 第9条）の判定に使う会員シートの列
 const JUDGE_HEAD = ['目標の確認', '目標の確認日', '延長保証 測定日', '延長保証 測定値', '延長保証 記録週数', '延長保証 判定'];
-
+ 
 const SH = {
   member: '会員', record: '毎日の記録', photo: '姿勢写真', meal: '食事',
   video: '動画マスター', lecture: '講義マスター', roadmap: '26週ロードマップ', daily: '毎日のストレッチ', month: '月の目標',
   goalLog: '目標の履歴'
 };
-
+ 
 // ============ 入口 ============
 function doGet() {
   return json_({ ok: true, app: 'Teras Lab. RESHAPE', time: now_() });
 }
-
+ 
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'bad_request' }); }
@@ -64,11 +64,11 @@ function doPost(e) {
     return json_({ ok: false, error: String(err && err.message || err) });
   }
 }
-
+ 
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
-
+ 
 // ============ 本人確認（LINEログイン） ============
 function identify_(req) {
   if (req.demo) {
@@ -92,7 +92,7 @@ function identify_(req) {
   cache.put(key, JSON.stringify(me), 600);
   return me;
 }
-
+ 
 // ============ 起動時のデータ ============
 function boot_(me, req) {
   const members = table_(SH.member);
@@ -116,7 +116,7 @@ function boot_(me, req) {
     content: content_()
   };
 }
-
+ 
 function memberOut_(r) {
   const goals = [1, 2, 3].map(i => ({
     label: String(r['卒業目標' + i] || ''),
@@ -140,13 +140,14 @@ function memberOut_(r) {
     goalCycle: num_(r['目標の期']) || (goals.length ? 1 : 0),
     goalCheck: String(r['目標の確認'] || ''), goalCheckAt: fmtDate_(r['目標の確認日']),
     noLimit: noLimit_(r),
+    fixUntil: fmtDateTime_(r['記録の修正 期限']), // 記録の修正モードの期限（空なら閉じている）
     judge: {
       at: fmtDate_(r['延長保証 測定日']), values: String(r['延長保証 測定値'] || ''),
       weeks: String(r['延長保証 記録週数'] || ''), result: String(r['延長保証 判定'] || '')
     }
   };
 }
-
+ 
 // 目標の変更履歴（新しい順ではなく、古い順で返す）
 function goalLogOut_(r) {
   return {
@@ -159,17 +160,26 @@ function goalLogOf_(id) {
   return table_(SH.goalLog).rows.filter(r => String(r['会員ID']) === id && r['変更日']).map(goalLogOut_)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a._row - b._row)).map(x => { delete x._row; return x; });
 }
-
+ 
 // ---------- 受講期間と延長保証 ----------
+// 延長保証の「週」の起点＝開始日（DAY1）＝会員サイトに登録した日。
+// 着金の確認からリンクを渡すまで、また会員が登録するまでに日が空くことがあり、
+// 支払日から数えると「まだ会員サイトを使えない週」が判定期間に入ってしまうため、運用に合わせて開始日から数える。
+// ※ サポート期間（3ヶ月・6ヶ月の日）と返金の計算は、契約書どおり支払日（起算日）のまま。ここだけの話。
+// ※ 契約書 第9条第2項は「起算日から」と書かれているため、次の版で「開始日から」に改める必要がある（契約書まとめ 参照）。
+// 開始日が空のときだけ、支払日で代用する。
+function guaranteeStart_(r) { return parseYmd_(fmtDate_(r['開始日（DAY1）'])) || parseYmd_(fmtDate_(r['支払日（起算日）'])); }
 // 受講期間の終わり：支払日から6ヶ月（VIPで延長保証を受けた場合は9ヶ月）
 function courseEnd_(r) {
+  if (noLimit_(r)) return null; // サポート期限なし（0期生など）＝期限を持たない。表側の courseEnd() と同じ
   let e = parseYmd_(fmtDate_(r['6ヶ月の日（支払日から）']));
-  if (!e) { const st = parseYmd_(fmtDate_(r['開始日（DAY1）'])); if (st) e = new Date(st.getTime() + 181 * 864e5); }
+  if (!e) { const st = guaranteeStart_(r); if (st) e = new Date(st.getTime() + 181 * 864e5); }
   if (e && String(r['プラン'] || '') === 'VIP' && /延長する/.test(String(r['延長希望'] || ''))) e = addMonths_(e, 3);
   // VIPは延長保証の測定（26週の終了日から7日以内）が終わるまでは使えるようにする
-  const st = parseYmd_(fmtDate_(r['開始日（DAY1）']));
+  const st = guaranteeStart_(r);
   if (e && st && String(r['プラン'] || '') === 'VIP') { const j = new Date(st.getTime() + 188 * 864e5); if (j > e) e = j; }
-  if (e && String(r['プラン'] || '') === 'VIP' && joining_(r)) e = monthEnd_(supportEnd_(r) || e);
+  // 卒業生コミュニティに参加する人は、サポート終了日の月末まで延ばす。※短くはしない（表側 courseEnd() と同じ）
+  if (e && String(r['プラン'] || '') === 'VIP' && joining_(r)) { const se = supportEnd_(r); if (se) { const me = monthEnd_(se); if (me > e) e = me; } }
   return e;
 }
 // 卒業生コミュニティに参加する人は、サポート終了日の月末まで今のサポートを続け、翌月1日から切り替える
@@ -195,16 +205,31 @@ function courseOver_(r) {
   const e = courseEnd_(r);
   return !!(e && ymd_(e) < ymd_(new Date()));
 }
+// ---------- 記録の修正モード ----------
+// 会員シートの「記録の修正」を「許可する」にすると、24時間だけ過去の記録を直せる。
+// 電波の不調などでその日のうちに保存できなかった会員から申請があったときに、本人の操作で直してもらうための仕組み。
+// ※ 契約書 第9条2項は「後日まとめて入力した分は含まない」としている。これは運営の裁量による救済なので、
+//    直した日は「毎日の記録」の『あとから修正』列に印が残り、Slack にも通知される。
+function fixUntil_(r) {
+  const v = r && r['記録の修正 期限'];
+  if (!v) return null;
+  if (v instanceof Date) return v;
+  const d = new Date(String(v).replace(/-/g, '/'));
+  return isNaN(d.getTime()) ? null : d;
+}
+function fixOpen_(r) { const u = fixUntil_(r); return !!(u && u.getTime() > Date.now()); }
+
 // 延長保証の「記録した日」：ストレッチかトレーニングを実施し、その日のうちに保存した日（契約書 第9条第2項）
 function countable_(r) {
   if (!(r['ストレッチ①'] || r['ストレッチ②'] || r['トレーニング'])) return false;
+  if (r['あとから修正']) return true; // 管理者が許可して直した日は、当日保存とみなす
   const saved = String(r['保存日時'] || '');
   return !saved || saved.slice(0, 10) === fmtDate_(r['日付']);
 }
 // 判定期間のうち、週3日以上の記録があった週の数
 function recordWeeks_(m, recRows) {
   const vip = String(m['プラン'] || '') === 'VIP', total = vip ? 26 : 13, need = vip ? 22 : 11;
-  const st = parseYmd_(fmtDate_(m['開始日（DAY1）']));
+  const st = guaranteeStart_(m);
   const cnt = {};
   if (st) recRows.forEach(r => {
     if (String(r['会員ID']) !== String(m['会員ID']) || !countable_(r)) return;
@@ -217,7 +242,7 @@ function recordWeeks_(m, recRows) {
   let last4 = true; for (let w = total - 3; w <= total; w++) if ((cnt[w] || 0) < 3) last4 = false;
   return { ok: ok, total: total, need: need, last4: last4, pass: ok >= need || last4 };
 }
-
+ 
 function monthOut_(r) {
   return {
     n: num_(r['月']), cycle: num_(r['期']), date: fmtDate_(r['見直し日']),
@@ -230,7 +255,7 @@ function monthOut_(r) {
 function monthsOf_(id) {
   return table_(SH.month).rows.filter(r => String(r['会員ID']) === id && num_(r['月'])).map(monthOut_).sort((a, b) => a.n - b.n);
 }
-
+ 
 function recordOut_(r) {
   return {
     date: fmtDate_(r['日付']), day: num_(r['DAY']),
@@ -241,14 +266,14 @@ function recordOut_(r) {
     note: String(r['ひとこと'] || '')
   };
 }
-
+ 
 function photoOut_(r) {
   return {
     date: fmtDate_(r['撮影日']), day: num_(r['DAY']), label: String(r['タイミング'] || ''),
     front: fileId_(r['正面の写真']), side: fileId_(r['横向きの写真']), comment: String(r['担当コメント'] || '')
   };
 }
-
+ 
 // 動画・講義・ロードマップ・毎日のストレッチ（10分キャッシュ）
 function content_() {
   const cache = CacheService.getScriptCache();
@@ -298,16 +323,22 @@ function content_() {
   if (n <= 4) cache.putAll(put, 600);
   return out;
 }
-
+ 
 // ============ 保存 ============
 function saveDay_(me, req) {
   const d = req.data || {};
   const today = fmtDate_(new Date());
   const date = String(d.date || today);
-  // 記録はその日のうちに保存したものだけ（契約書 第9条第2項）。日付をまたいで開いたままの画面からは保存しない
-  if (!me.demo && date !== today) throw new Error('date_changed');
   const m = findMember_(me.id);
   if (m && courseOver_(m)) throw new Error('course_over');
+  // 記録はその日のうちに保存したものだけ（契約書 第9条第2項）。日付をまたいで開いたままの画面からは保存しない。
+  // ただし「記録の修正」を許可した24時間だけは、開始日〜今日の範囲で過去の日を直せる
+  const fixing = !me.demo && date !== today;
+  if (fixing) {
+    if (!m || !fixOpen_(m)) throw new Error('date_changed');
+    const st = parseYmd_(fmtDate_(m['開始日（DAY1）'])), dd = parseYmd_(date);
+    if (!st || !dd || ymd_(dd) < ymd_(st) || ymd_(dd) > today) throw new Error('date_changed');
+  }
   const row = {
     '日付': date, '会員ID': me.id, '名前': m ? m['名前'] : '', 'DAY': d.day || '', '週': d.week || '',
     'ストレッチ①': d.s1 || '', 'ストレッチ②': d.s2 || '', 'トレーニング': (d.train || []).join('・'),
@@ -316,46 +347,19 @@ function saveDay_(me, req) {
     '目標1 いま': val_(d.g, 0), '目標2 いま': val_(d.g, 1), '目標3 いま': val_(d.g, 2),
     'ひとこと': String(d.note || '').slice(0, 500), '保存日時': now_()
   };
-  ensureHeaders_(SH.record, ['目標1 いま', '目標2 いま', '目標3 いま']);
+  if (fixing) row['あとから修正'] = now_(); // 直したときだけ印を残す（指定しない列は upsert_ がそのまま保つ）
+  ensureHeaders_(SH.record, ['目標1 いま', '目標2 いま', '目標3 いま', 'あとから修正']);
   upsert_(SH.record, r => String(r['会員ID']) === me.id && fmtDate_(r['日付']) === date, row);
   if (!me.demo) painAlert_(me, m, row);
+  if (fixing) {
+    notify_(':pencil2: *' + sesc_(memberName_(m)) + 'さんが過去の記録を直しました*\n'
+      + '対象日：' + date + '（DAY' + (d.day || '—') + '）\n'
+      + '延長保証では「その日に記録した日」として数えます。「毎日の記録」の『あとから修正』列に印が残ります。\n'
+      + '「記録の修正」は ' + fmtDateTime_(fixUntil_(m)) + ' に自動で閉じます');
+  }
   return { ok: true };
 }
-
-// ============ ひとことに痛み・不調の言葉があったらSlackへ（その日のメニュー付き） ============
-const PAIN_WORDS = /痛|いたい|いたく|イタ|つら|辛|しびれ|痺れ|違和感|腫れ|はれ|捻挫|ねんざ|ズキ|ピリピリ|張り|はり感|だる|しんど|動かな|上がらな|あがらな/;
-function painAlert_(me, m, row) {
-  try {
-    const note = String(row['ひとこと'] || '').trim();
-    if (!note || !PAIN_WORDS.test(note)) return;
-    // 同じ日に同じ内容で保存し直しても、通知は1回だけ
-    const cache = CacheService.getScriptCache();
-    const key = 'pain_' + me.id.slice(-12) + '_' + String(row['日付']).replace(/\//g, '');
-    const sig = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, note));
-    if (cache.get(key) === sig) return;
-    cache.put(key, sig, 21600);
-    const c = content_(), st = c.stretch || {}, tr = c.train || {};
-    const t = code => code ? code + '「' + ((st[code] || [])[0] || '') + '」' : '';
-    const tt = code => code + '「' + ((tr[code] || [])[0] || '') + '」';
-    const plan = m ? (m['プラン'] || '') : '';
-    const trains = String(row['トレーニング'] || '').split('・').filter(Boolean);
-    notify_('🩹 ' + (m ? m['名前'] : me.id) + 'さん（' + plan + '）のひとことに、体の不調が書かれています\n'
-      + '日付：' + row['日付'] + '（DAY' + row['DAY'] + '・第' + row['週'] + '週）\n'
-      + 'ストレッチ：' + ([t(row['ストレッチ①']), t(row['ストレッチ②'])].filter(Boolean).join('／') || 'チェックなし') + '\n'
-      + 'トレーニング：' + (trains.length ? trains.map(tt).join('／') : 'チェックなし') + '\n'
-      + 'ひとこと：' + note + '\n'
-      + '<' + ADMIN_URL + '|管理者ページ>で前後の記録も確認できます');
-  } catch (e) { Logger.log('painAlert_：' + e.message); }
-}
-
-// 管理者ページ用：今日・昨日のメニューを出すための番号→タイトル
-function adminMenu_() {
-  const c = content_(), st = {}, tr = {};
-  Object.keys(c.stretch || {}).forEach(k => { st[k] = c.stretch[k][0]; });
-  Object.keys(c.train || {}).forEach(k => { tr[k] = c.train[k][0]; });
-  return { stretch: st, train: tr, daily: (c.daily || []).map(d => [d[3], d[4]]), roadmap: (c.roadmap || []).map(r => [r.week, r.train]) };
-}
-
+ 
 function saveGoal_(me, req) {
   const g = req.goal || {};
   const t = g.targets || [];
@@ -418,7 +422,7 @@ function saveGoal_(me, req) {
   const after = findMember_(me.id);
   return { ok: true, months: monthsOf_(me.id), goalLog: goalLogOf_(me.id), goalCheck: String(after['目標の確認'] || ''), goalCheckAt: fmtDate_(after['目標の確認日']) };
 }
-
+ 
 function saveReview_(me, req) {
   const v = req.review || {};
   const n = Number(v.n); if (!n) throw new Error('bad_month');
@@ -442,13 +446,13 @@ function saveReview_(me, req) {
   }
   return { ok: true, months: monthsOf_(me.id) };
 }
-
+ 
 // ============ 延長保証の測定と判定（契約書 第9条） ============
 // 判定期間（STANDARD 13週・VIP 26週）の終了日から7日以内に、受講開始時と同じ方法で測った数値を入力してもらう
 function saveJudge_(me, req) {
   const m = findMember_(me.id); if (!m) throw new Error('member_not_found');
   const vip = String(m['プラン'] || '') === 'VIP', total = vip ? 26 : 13;
-  const st = parseYmd_(fmtDate_(m['開始日（DAY1）'])); if (!st) throw new Error('not_started');
+  const st = guaranteeStart_(m); if (!st) throw new Error('not_started');
   const today = parseYmd_(fmtDate_(new Date()));
   const day = Math.round((today - st) / 864e5) + 1;
   if (!me.demo && (day < total * 7 || day > total * 7 + 7)) throw new Error('judge_closed');
@@ -477,12 +481,12 @@ function saveJudge_(me, req) {
   }
   return { ok: true, at: fmtDate_(new Date()) };
 }
-
+ 
 // ============ 毎月の見直しリマインド（毎朝9時に自動実行） ============
 function ymd_(d) { return d.getFullYear() + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + ('0' + d.getDate()).slice(-2); }
 function parseYmd_(s) { const m = String(s || '').match(/(\d{4})\/(\d{1,2})\/(\d{1,2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
 function addMonths_(d, n) { const x = new Date(d.getTime()); x.setMonth(x.getMonth() + n); return x; }
-
+ 
 function monthlyReminder() {
   const token = prop_('LINE_MESSAGING_TOKEN');
   if (!token) throw new Error('LINE_MESSAGING_TOKEN が未設定のため、毎月の見直しリマインドを送れませんでした');
@@ -525,12 +529,12 @@ function monthlyReminder() {
   // 失敗があればエラーにする → Googleから加藤さんにエラー通知メールが届く
   if (failed.length) throw new Error('毎月の見直しリマインドを送れなかった会員がいます：' + failed.join('、'));
 }
-
+ 
 /** 動作確認用：Slackにテストのお知らせを1通送る */
 function testSlack() {
   Logger.log(notify_(':white_check_mark: RESHAPEからのテスト通知です。目標の設定・変更、延長保証の測定、目標未記入のお知らせがこのチャンネルに届きます。') ? '送信しました' : '送れませんでした（SLACK_WEBHOOK_URL を確認してください）');
 }
-
+ 
 /** 動作確認用：会員シートの「メモ」に「テスト送信」と書いた人にだけ、見直しの案内を送る */
 function testPush() {
   const token = prop_('LINE_MESSAGING_TOKEN');
@@ -546,7 +550,7 @@ function testPush() {
     Logger.log((r['名前'] || '') + '：' + res.getResponseCode() + ' ' + res.getContentText());
   });
 }
-
+ 
 function uploadPhoto_(me, req) {
   const p = req.photo || {};
   const m = findMember_(me.id); if (!m) throw new Error('member_not_found');
@@ -569,14 +573,14 @@ function uploadPhoto_(me, req) {
   }
   return { ok: true, fileId: file.getId() };
 }
-
+ 
 function getPhoto_(me, req) {
   const id = String(req.fileId || '');
   const own = table_(SH.photo).rows.some(r => String(r['会員ID']) === me.id && (fileId_(r['正面の写真']) === id || fileId_(r['横向きの写真']) === id));
   if (!own) throw new Error('not_allowed');
   return { ok: true, dataUrl: thumb_(id) };
 }
-
+ 
 // 会員が自分の写真を削除（ドライブのファイルはゴミ箱へ＝30日間は復元できる）
 function deletePhoto_(me, req) {
   const id = String(req.fileId || '');
@@ -590,13 +594,13 @@ function deletePhoto_(me, req) {
   try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { /* ファイルが見つからなくても記録は消す */ }
   return { ok: true };
 }
-
+ 
 function thumb_(id) {
   const f = DriveApp.getFileById(id);
   const b = f.getThumbnail() || f.getBlob();
   return 'data:' + (b.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(b.getBytes());
 }
-
+ 
 // ============ 食事サポート ============
 function meal_(me, req) {
   const key = prop_('ANTHROPIC_API_KEY');
@@ -644,7 +648,7 @@ function meal_(me, req) {
   appendRow_(SH.meal, { '日時': now_(), '会員ID': me.id, '名前': m ? m['名前'] : '', '送った内容': text, '写真': photoUrl, '自動返信': reply });
   return { ok: true, reply: reply };
 }
-
+ 
 // ============ Slack通知 ============
 function sesc_(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function memberName_(r) { return String((r && (r['名前'] || r['LINE表示名'])) || '（名前未登録）'); }
@@ -658,7 +662,7 @@ function notify_(text) {
     return true;
   } catch (e) { Logger.log('Slackへの送信に失敗：' + e.message); return false; }
 }
-
+ 
 // ============ 公式LINEの友だち追加（Webhook）→ 会員シートに「承認待ち」で登録し、LINE登録日を残す ============
 function lineWebhook_(req) {
   const token = prop_('LINE_MESSAGING_TOKEN');
@@ -678,7 +682,7 @@ function lineWebhook_(req) {
   });
   return { ok: true };
 }
-
+ 
 // ============ 目標が未記入の人をSlackで知らせる（毎朝9時に自動実行） ============
 // LINE登録日から3日たっても目標が未記入 → 1回目、7日たっても未記入（1回目から4日以上あと）→ 2回目。送信用のメッセージも付ける
 function goalReminder() {
@@ -711,7 +715,7 @@ function goalReminder() {
   const ok = notify_(':bell: *目標の記入がまだの方がいます（' + items.length + '名）*\n下のメッセージをコピーして、その方の公式LINEに送ってください。\n\n' + blocks.join('\n\n'));
   if (ok) items.forEach(x => updateMember_(x.id, { '目標リマインド回数': x.step, '目標リマインド通知日': fmtDate_(new Date()) }));
 }
-
+ 
 // 目標未記入の人に送るメッセージ（加藤さんがSlackからコピーして公式LINEで送る）
 // STANDARDには面談がないので面談に触れず、「このLINEでやり取りしながら一緒に決める」形にする
 function goalReminderText_(name, plan, step) {
@@ -734,10 +738,11 @@ function goalReminderText_(name, plan, step) {
       : 'このLINEに返信をもらえたら、そこから一緒に進めていきますね😊\n')
     + '\n▼ 目標設定はこちら\n' + LIFF_URL;
 }
-
+ 
 // ============ サポート終了のお知らせ（毎朝9時に自動実行・Slack） ============
 // 終了の30日前・7日前・当日に、送信用メッセージつきで知らせる。コミュニティに参加する人は、月末のつなぎ期間の終わりにも知らせる
 const END_HEAD = ['終了案内 30日前', '終了案内 7日前', '終了案内 当日', '終了案内 切り替え'];
+const FIX_HEAD = ['記録の修正', '記録の修正 期限'];
 function supportReminder() {
   ensureHeaders_(SH.member, END_HEAD);
   const today = parseYmd_(fmtDate_(new Date()));
@@ -760,7 +765,7 @@ function supportReminder() {
   const blocks = items.map(x => {
     const r = x.r, name = memberName_(r), plan = String(r['プラン'] || ''), ext = /延長する/.test(String(r['延長希望'] || ''));
     const comm = String(r['卒業生コミュニティ参加希望'] || '未確認');
-    const st = parseYmd_(fmtDate_(r['開始日（DAY1）'])), periodOver = st && Math.round((today - st) / 864e5) + 1 > x.w.total * 7;
+    const st = guaranteeStart_(r), periodOver = st && Math.round((today - st) / 864e5) + 1 > x.w.total * 7;
     const judged = String(r['延長保証 判定'] || '');
     const g = ext ? '延長中' : judged ? judged : x.w.pass ? '記録の条件をクリア（' + x.w.ok + '/' + x.w.total + '週）・測定待ち' : periodOver ? '対象外（記録の週数が不足）' : '記録 ' + x.w.ok + '/' + x.w.total + '週（条件 ' + x.w.need + '週。最後の4週間すべて週3日以上でも対象）';
     x.pending = !ext && !judged && x.w.pass;
@@ -775,7 +780,7 @@ function supportReminder() {
   const ok = notify_(':hourglass_flowing_sand: *サポート期間のお知らせ（' + items.length + '名）*\n下のメッセージをコピーして、その方の公式LINEに送ってください。\n\n' + blocks.join('\n\n'));
   if (ok) items.forEach(x => { const u = {}; u['終了案内 ' + x.step] = fmtDate_(new Date()); updateMember_(x.id, u); });
 }
-
+ 
 function supportReminderText_(r, x) {
   const name = memberName_(r), vip = String(r['プラン'] || '') === 'VIP', ext = /延長する/.test(String(r['延長希望'] || ''));
   const md = d => (d.getMonth() + 1) + '月' + d.getDate() + '日';
@@ -820,6 +825,223 @@ function supportReminderText_(r, x) {
       : '\nこのLINEでのご質問へのお返事は、本日で終了となります。\n')
     + '卒業生コミュニティには、あとからでも参加できます。続けたくなったときは、いつでも声をかけてください😊';
 }
+ 
+// ============ Stripe 連携（支払日の自動記入） ============
+// やること：Stripe の成功した決済を読み、会員シートの「支払日（起算日）」が空の人に自動で入れる。
+// やらないこと：行の追加（Stripe の顧客全員が RESHAPE の会員ではないため）。会員IDの記入。入っている支払日の上書き。
+// 照合は「メール」列と Stripe の領収メールで行う。メールが空の行は何もしない。
+// 必要なもの：スクリプトプロパティ STRIPE_SECRET_KEY（読み取りだけの制限付きキー）。
+const STRIPE_HEAD = ['メール', 'Stripe決済日', 'Stripe決済額', 'Stripe決済ID', 'Stripe照合日'];
+// RESHAPE の金額だけを対象にする（ほかの講座・サブスクの決済を拾わないため）
+const STRIPE_AMOUNTS = {
+  149800: { plan: 'STANDARD', kind: '本体' },
+  214800: { plan: 'STANDARD', kind: '本体' },
+  350000: { plan: 'VIP', kind: '本体' },
+  498000: { plan: 'VIP', kind: '本体' },
+  200200: { plan: 'VIP', kind: '差額' },
+  348200: { plan: 'VIP', kind: '差額' },
+  283200: { plan: 'VIP', kind: '差額' }
+};
+
+function stripeSync() {
+  const key = prop_('STRIPE_SECRET_KEY');
+  if (!key) { Logger.log('STRIPE_SECRET_KEY が設定されていません'); return; }
+  ensureHeaders_(SH.member, STRIPE_HEAD);
+  const charges = stripeCharges_(key, Math.floor((Date.now() - 400 * 864e5) / 1000));
+
+  // RESHAPE の金額の決済だけを、メールごとに古い順でまとめる
+  const byMail = {};
+  charges.forEach(c => {
+    if (c.status !== 'succeeded' || !STRIPE_AMOUNTS[c.amount]) return;
+    const mail = stripeMail_(c);
+    if (!mail) return;
+    (byMail[mail] = byMail[mail] || []).push(c);
+  });
+  Object.keys(byMail).forEach(m => byMail[m].sort((a, b) => a.created - b.created));
+
+  const today = ymd_(new Date());
+  const filled = [], diff = [], upgraded = [], noMail = [];
+  table_(SH.member).rows.forEach(r => {
+    const id = String(r['会員ID'] || '');
+    if (!id || /^SAMPLE-/.test(id)) return;
+    const mail = String(r['メール'] || '').trim().toLowerCase();
+    if (!mail) { if (!r['支払日（起算日）']) noMail.push(memberName_(r)); return; }
+    const list = byMail[mail];
+    if (!list || !list.length) return;
+
+    // 支払日の候補＝いちばん古い「本体」の決済（差額はプラン変更なので起算日にしない）
+    const main = list.filter(c => STRIPE_AMOUNTS[c.amount].kind === '本体')[0];
+    const upd = {};
+    if (main) {
+      const paidAt = ymd_(new Date(main.created * 1000));
+      const cur = fmtDate_(r['支払日（起算日）']);
+      if (!cur) { upd['支払日（起算日）'] = paidAt; filled.push({ r: r, at: paidAt, amount: main.amount }); }
+      else if (cur !== paidAt) { diff.push({ r: r, sheet: cur, stripe: paidAt, amount: main.amount }); }
+      upd['Stripe決済日'] = paidAt;
+      upd['Stripe決済額'] = main.amount;
+      upd['Stripe決済ID'] = main.id;
+      if (!String(r['プラン'] || '').trim()) upd['プラン'] = STRIPE_AMOUNTS[main.amount].plan;
+    }
+    // 差額の決済（STANDARD→VIP の変更）はお知らせだけ。支払日は運用で判断する
+    const sub = list.filter(c => STRIPE_AMOUNTS[c.amount].kind === '差額');
+    sub.forEach(c => upgraded.push({ r: r, at: ymd_(new Date(c.created * 1000)), amount: c.amount }));
+    upd['Stripe照合日'] = today;
+    updateMember_(id, upd);
+  });
+
+  const L = [];
+  if (filled.length) L.push('*支払日を自動で入れました（' + filled.length + '名）*\n' + filled.map(x => '• ' + sesc_(memberName_(x.r)) + 'さん：' + x.at + '（' + x.amount.toLocaleString() + '円）').join('\n'));
+  if (diff.length) L.push('*シートの支払日と Stripe の決済日が違います（' + diff.length + '名）*　上書きはしていません。どちらが正しいか確認してください。\n'
+    + diff.map(x => '• ' + sesc_(memberName_(x.r)) + 'さん：シート ' + x.sheet + ' ／ Stripe ' + x.stripe + '（' + x.amount.toLocaleString() + '円）').join('\n'));
+  if (upgraded.length) L.push('*プラン変更（差額）の決済があります（' + upgraded.length + '件）*　契約書 第10条の2・合意書どおりに手続きしてください。\n'
+    + upgraded.map(x => '• ' + sesc_(memberName_(x.r)) + 'さん：' + x.at + '（差額 ' + x.amount.toLocaleString() + '円）').join('\n'));
+  if (noMail.length) L.push('*メール欄が空で、支払日も空の方（' + noMail.length + '名）*　会員シートの「メール」に申込書のメールを入れると、次回から自動で入ります。\n'
+    + noMail.map(n => '• ' + sesc_(n) + 'さん').join('\n'));
+
+  if (!L.length) { Logger.log('Stripe照合：知らせることはありません'); return; }
+  notify_(':credit_card: *Stripe と会員シートの照合*\n\n' + L.join('\n\n'));
+}
+
+// 決済の領収メール（billing_details.email が無ければ receipt_email）
+function stripeMail_(c) {
+  const b = (c.billing_details && c.billing_details.email) || c.receipt_email || '';
+  return String(b).trim().toLowerCase();
+}
+
+// Stripe から成功した決済を取る（100件ずつ、最大10ページ）
+function stripeCharges_(key, since) {
+  const out = [];
+  let after = '';
+  for (let i = 0; i < 10; i++) {
+    const url = 'https://api.stripe.com/v1/charges?limit=100&created[gte]=' + since + (after ? '&starting_after=' + after : '');
+    const res = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + key }, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('Stripe の読み取りに失敗（' + res.getResponseCode() + '）：' + res.getContentText().slice(0, 300));
+    const j = JSON.parse(res.getContentText());
+    (j.data || []).forEach(c => out.push(c));
+    if (!j.has_more || !j.data.length) break;
+    after = j.data[j.data.length - 1].id;
+  }
+  return out;
+}
+
+// ============ ひとことに痛み・不調の言葉があったらSlackへ（その日のメニュー付き） ============
+const PAIN_WORDS = /痛|いたい|いたく|イタ|つら|辛|しびれ|痺れ|違和感|腫れ|はれ|捻挫|ねんざ|ズキ|ピリピリ|張り|はり感|だる|しんど|動かな|上がらな|あがらな/;
+function painAlert_(me, m, row) {
+  try {
+    const note = String(row['ひとこと'] || '').trim();
+    if (!note || !PAIN_WORDS.test(note)) return;
+    // 同じ日に同じ内容で保存し直しても、通知は1回だけ
+    const cache = CacheService.getScriptCache();
+    const key = 'pain_' + me.id.slice(-12) + '_' + String(row['日付']).replace(/\//g, '');
+    const sig = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, note));
+    if (cache.get(key) === sig) return;
+    cache.put(key, sig, 21600);
+    const c = content_(), st = c.stretch || {}, tr = c.train || {};
+    const t = code => code ? code + '「' + ((st[code] || [])[0] || '') + '」' : '';
+    const tt = code => code + '「' + ((tr[code] || [])[0] || '') + '」';
+    const plan = m ? (m['プラン'] || '') : '';
+    const trains = String(row['トレーニング'] || '').split('・').filter(Boolean);
+    notify_('🩹 ' + (m ? m['名前'] : me.id) + 'さん（' + plan + '）のひとことに、体の不調が書かれています\n'
+      + '日付：' + row['日付'] + '（DAY' + row['DAY'] + '・第' + row['週'] + '週）\n'
+      + 'ストレッチ：' + ([t(row['ストレッチ①']), t(row['ストレッチ②'])].filter(Boolean).join('／') || 'チェックなし') + '\n'
+      + 'トレーニング：' + (trains.length ? trains.map(tt).join('／') : 'チェックなし') + '\n'
+      + 'ひとこと：' + note + '\n'
+      + '<' + ADMIN_URL + '|管理者ページ>で前後の記録も確認できます');
+  } catch (e) { Logger.log('painAlert_：' + e.message); }
+}
+
+// 管理者ページ用：今日・昨日のメニューを出すための番号→タイトル
+function adminMenu_() {
+  const c = content_(), st = {}, tr = {};
+  Object.keys(c.stretch || {}).forEach(k => { st[k] = c.stretch[k][0]; });
+  Object.keys(c.train || {}).forEach(k => { tr[k] = c.train[k][0]; });
+  return { stretch: st, train: tr, daily: (c.daily || []).map(d => [d[3], d[4]]), roadmap: (c.roadmap || []).map(r => [r.week, r.train]) };
+}
+
+// ============ 管理シートの「記録の修正」スイッチ ============
+// 会員シートの「記録の修正」を「許可する」にした瞬間に、「記録の修正 期限」へ24時間後を入れる。
+// 空に戻すと期限も消えて、すぐ閉じる。シートを手で編集したときに自動で動く（トリガーの設定は不要）。
+function onEdit(e) {
+  try {
+    if (!e || !e.range) return;
+    const sh = e.range.getSheet();
+    if (sh.getName() !== SH.member) return;
+    if (e.range.getRow() < 2 || e.range.getNumRows() !== 1 || e.range.getNumColumns() !== 1) return;
+    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+    const cFix = head.indexOf(FIX_HEAD[0]) + 1, cEnd = head.indexOf(FIX_HEAD[1]) + 1;
+    if (!cFix || !cEnd || e.range.getColumn() !== cFix) return;
+    const on = /許可する/.test(String(e.range.getValue() || ''));
+    // 日付そのものではなく文字列で入れる（このシートのタイムゾーンは America/Los_Angeles で、
+    // 日付として入れるとスクリプト側の日本時間と17時間ずれるため）
+    const until = on ? Utilities.formatDate(new Date(Date.now() + 24 * 60 * 60 * 1000), TZ, 'yyyy/MM/dd HH:mm') : '';
+    sh.getRange(e.range.getRow(), cEnd).setValue(until);
+  } catch (err) { /* シートの編集そのものは止めない */ }
+}
+
+// ============ 点検（会員シートのおかしいところを知らせる） ============
+// ねらい：人が気づく前に食い違いを拾う。問題のある行だけ Slack に出し、無ければ何も送らない。
+// ③④は「確認した日・メモ」に何か書いてあれば知らせない（理由を書けば止まる）。
+function healthCheck() {
+  const blocked = [], missing = [], gap = [], goalWait = [], fixLeft = [];
+  table_(SH.member).rows.forEach(r => {
+    const id = String(r['会員ID'] || '');
+    if (!id || /^SAMPLE-/.test(id)) return;
+    const use = String(r['利用'] || '');
+    if (use === '停止' || use === '終了') return;
+    const name = memberName_(r);
+    const paid = parseYmd_(fmtDate_(r['支払日（起算日）']));
+    const start = parseYmd_(fmtDate_(r['開始日（DAY1）']));
+    const memo = String(r['確認した日・メモ'] || '').trim();
+
+    // ⓪ 「記録の修正」が許可するのまま期限切れ（紛らわしいので戻す）
+    if (/許可する/.test(String(r['記録の修正'] || '')) && !fixOpen_(r)) {
+      fixLeft.push('• *' + sesc_(name) + 'さん*　「記録の修正」が「許可する」のままですが、期限は過ぎています（実際には閉じています）。空に戻してください');
+    }
+    // ① 目標は確定しているのに「承認待ち」＝本人はトップページに入れない（2026/11 加藤さんの件）
+    if (use === '承認待ち' && /確定/.test(String(r['目標の確認'] || ''))) {
+      blocked.push('• *' + sesc_(name) + 'さん*　目標は確定済みですが「利用」が承認待ちです。プラン・利用＝利用中・支払日・開始日の4つを入れてください');
+    }
+    // ② 管理者が目標を確認していない（会員は待っている状態）
+    if (/確認待ち/.test(String(r['目標の確認'] || ''))) {
+      goalWait.push('• *' + sesc_(name) + 'さん*　目標の確認待ちです（<' + ADMIN_URL + '|管理者ページ>で確定してください）');
+    }
+    // ③ 利用中・卒業生なのに、入っているはずの項目が空
+    if (use === '利用中' || use === '卒業生') {
+      const lack = ['プラン', '支払日（起算日）', '開始日（DAY1）', '3ヶ月の日（支払日から）', '6ヶ月の日（支払日から）']
+        .filter(h => !String(r[h] || '').trim());
+      if (lack.length) missing.push('• *' + sesc_(name) + 'さん*　' + sesc_(lack.join('・')) + ' が空です');
+    }
+    // ④ 支払日と開始日のずれ（原因）と、その結果おきること（測定の後ろ倒し）をまとめて1件にする
+    if (!memo) {
+      const notes = [];
+      if (paid && start) {
+        const d = Math.round((start - paid) / 864e5);
+        if (Math.abs(d) >= 8) notes.push('支払日 ' + ymd_(paid) + ' ／ 開始日 ' + ymd_(start) + '（' + d + '日ちがい）');
+      }
+      // すでに延長が決まった人と、サポート期限なしの人は対象外
+      if (!noLimit_(r) && !/延長する/.test(String(r['延長希望'] || ''))) {
+        const st = guaranteeStart_(r), se = supportEnd_(r);
+        if (st && se) {
+          const total = String(r['プラン'] || '') === 'VIP' ? 26 : 13;
+          const je = new Date(st.getTime() + (total * 7 - 1) * 864e5);
+          const d = Math.round((je - se) / 864e5);
+          if (d >= 8) notes.push('サポート終了 ' + ymd_(se) + ' のあと、' + ymd_(new Date(je.getTime() + 864e5)) + '〜 に延長保証の測定をお願いすることになります（' + d + '日あと）');
+        }
+      }
+      if (notes.length) gap.push('• *' + sesc_(name) + 'さん*　' + notes.join('\n　') + '\n　理由を「確認した日・メモ」に書くと、この知らせは止まります');
+    }
+  });
+
+  const L = [];
+  if (blocked.length) L.push('*会員サイトに入れない状態の方（' + blocked.length + '名）*\n' + blocked.join('\n'));
+  if (fixLeft.length) L.push('*「記録の修正」が開いたままに見えます（' + fixLeft.length + '名）*\n' + fixLeft.join('\n'));
+  if (missing.length) L.push('*会員シートに空の項目があります（' + missing.length + '名）*\n' + missing.join('\n'));
+  if (goalWait.length) L.push('*目標の確認待ち（' + goalWait.length + '名）*\n' + goalWait.join('\n'));
+  if (gap.length) L.push('*日付のずれで困りそうな方（' + gap.length + '名）*\n' + gap.join('\n'));
+
+  if (!L.length) { Logger.log('点検：知らせることはありません'); return; }
+  notify_(':mag: *会員シートの点検（' + ymd_(new Date()) + '）*\n直したほうがよいところが見つかりました。\n\n' + L.join('\n\n'));
+}
 
 // ============ 管理者 ============
 function checkAdmin_(req) {
@@ -833,7 +1055,7 @@ function checkAdmin_(req) {
   }
   throw new Error('admin_denied');
 }
-
+ 
 function adminData_(req) {
   checkAdmin_(req);
   const recs = table_(SH.record).rows, photos = table_(SH.photo).rows, monthRows = table_(SH.month).rows;
@@ -850,7 +1072,7 @@ function adminData_(req) {
   });
   return { ok: true, today: today, members: members, menu: adminMenu_(), sheetUrl: ss_().getUrl() };
 }
-
+ 
 // 目標の確認（確定・見直しをお願い・面談で相談）を管理者ページから記録する
 function adminGoal_(req) {
   checkAdmin_(req);
@@ -873,19 +1095,19 @@ function adminGoal_(req) {
   }
   return { ok: true };
 }
-
+ 
 function adminPhoto_(req) {
   checkAdmin_(req);
   return { ok: true, dataUrl: thumb_(String(req.fileId || '')) };
 }
-
+ 
 // ============ 初期設定（最初に1回だけ実行） ============
 function setup() {
   const ss = ss_();
   const step = (label, fn) => { try { fn(); Logger.log('OK  ' + label); } catch (e) { Logger.log('NG  ' + label + '：' + e.message); } };
   step('プロパティの枠', () => ['LINE_CHANNEL_ID', 'ADMIN_KEY', 'ADMIN_LINE_IDS', 'ANTHROPIC_API_KEY', 'LINE_MESSAGING_TOKEN', 'SLACK_WEBHOOK_URL'].forEach(k => { if (prop_(k) === null) PropertiesService.getScriptProperties().setProperty(k, ''); }));
   step('見出しの追加', () => {
-    ensureHeaders_(SH.member, ['目標の期'].concat(JUDGE_HEAD, REMIND_HEAD, ['サポート期限']));
+    ensureHeaders_(SH.member, ['目標の期'].concat(JUDGE_HEAD, REMIND_HEAD, ['サポート期限'], FIX_HEAD));
     ensureHeaders_(SH.goalLog, GOAL_HEAD);
     ensureHeaders_(SH.record, ['日付', '会員ID', '名前', 'DAY', '週', 'ストレッチ①', 'ストレッチ②', 'トレーニング', '見た動画', '鏡チェック', '記録1', '記録2', '記録3', 'ひとこと', '保存日時', '目標1 いま', '目標2 いま', '目標3 いま']);
     ensureHeaders_(SH.photo, ['撮影日', '会員ID', '名前', 'DAY', 'タイミング', '正面の写真', '横向きの写真', '担当コメント']);
@@ -899,6 +1121,7 @@ function setup() {
     put('利用', ['承認待ち', '利用中', '卒業生', '終了', '停止']);
     put('延長希望', ['延長する', '延長しない', '未確認']);
     put('サポート期限', ['なし']);
+    put('記録の修正', ['許可する']);
     put('卒業生コミュニティ参加希望', ['参加する', '参加しない', '未確認']);
     put('目標の確認', GOAL_CHECK);
     ms.setFrozenColumns(2);
@@ -927,10 +1150,10 @@ function setup() {
   CacheService.getScriptCache().removeAll(['c0', 'c1', 'c2', 'c3', 'cn']);
   Logger.log('setup 完了');
 }
-
+ 
 /** 動画やロードマップを直したあと、すぐサイトに反映したいときに実行 */
 function clearCache() { CacheService.getScriptCache().removeAll(['c0', 'c1', 'c2', 'c3', 'cn']); }
-
+ 
 // ============ 共通の道具 ============
 function ss_() { return SpreadsheetApp.openById(SHEET_ID); }
 function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k); }
@@ -950,7 +1173,7 @@ function fmtDateTime_(v) {
   return String(v).trim().replace(/-/g, '/');
 }
 function fileId_(v) { const m = String(v || '').match(/[-\w]{25,}/); return m ? m[0] : ''; }
-
+ 
 function table_(name) {
   const sh = ss_().getSheetByName(name);
   if (!sh) return { rows: [], col: {} };
@@ -960,7 +1183,7 @@ function table_(name) {
   const rows = vals.slice(1).map((r, i) => { const o = { _row: i + 2 }; head.forEach((h, j) => { if (h) o[h] = r[j]; }); return o; });
   return { rows: rows, col: col, head: head, sheet: sh };
 }
-
+ 
 // 1列目が空いている一番上の行に書く（ARRAYFORMULA の列には書き込まない）
 function appendRow_(name, obj) {
   const t = table_(name);
@@ -969,7 +1192,7 @@ function appendRow_(name, obj) {
   const rowNo = t.rows[idx]._row;
   t.head.forEach((h, j) => { if (h && obj[h] !== undefined && obj[h] !== '') t.sheet.getRange(rowNo, j + 1).setValue(obj[h]); });
 }
-
+ 
 function upsert_(name, pred, obj) {
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
@@ -983,9 +1206,9 @@ function upsert_(name, pred, obj) {
     }
   } finally { lock.releaseLock(); }
 }
-
+ 
 function findMember_(id) { return table_(SH.member).rows.find(r => String(r['会員ID']) === id); }
-
+ 
 function updateMember_(id, upd) {
   const t = table_(SH.member);
   const r = t.rows.find(x => String(x['会員ID']) === id);
@@ -993,13 +1216,13 @@ function updateMember_(id, upd) {
   Object.keys(upd).forEach(h => { if (t.col[h] !== undefined) t.sheet.getRange(r._row, t.col[h] + 1).setValue(upd[h]); });
   return true;
 }
-
+ 
 function ensureHeaders_(name, heads) {
   const sh = ss_().getSheetByName(name) || ss_().insertSheet(name);
   const cur = sh.getLastColumn() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String) : [];
   heads.forEach(h => { if (cur.indexOf(h) < 0) { cur.push(h); sh.getRange(1, cur.length).setValue(h); } });
 }
-
+ 
 function photoRoot_() {
   const id = prop_('PHOTO_FOLDER_ID');
   if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
@@ -1008,10 +1231,11 @@ function photoRoot_() {
   PropertiesService.getScriptProperties().setProperty('PHOTO_FOLDER_ID', f.getId());
   return f;
 }
-
+ 
 function memberFolder_(id, name) {
   const base = photoRoot_();
   const label = (name ? name + '_' : '') + id.slice(-6);
   const it = base.getFoldersByName(label);
   return it.hasNext() ? it.next() : base.createFolder(label);
 }
+ 

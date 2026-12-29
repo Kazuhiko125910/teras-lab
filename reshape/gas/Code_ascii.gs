@@ -13,7 +13,7 @@
  *   LINE_MESSAGING_TOKEN \u2026 \u516c\u5f0fLINE\uff08Messaging API\uff09\u306e\u9577\u671f\u30c1\u30e3\u30cd\u30eb\u30a2\u30af\u30bb\u30b9\u30c8\u30fc\u30af\u30f3\uff08\u6bce\u6708\u306e\u898b\u76f4\u3057\u30ea\u30de\u30a4\u30f3\u30c9\u7528\uff09
  *   SLACK_WEBHOOK_URL \u2026 Slack\u306e\u901a\u77e5\u5148\uff08Incoming Webhook \u306eURL\u3002\u76ee\u6a19\u306e\u8a2d\u5b9a\u30fb\u5909\u66f4\u3001\u5ef6\u9577\u4fdd\u8a3c\u306e\u6e2c\u5b9a\u3001\u76ee\u6a19\u672a\u8a18\u5165\u3001\u30b5\u30dd\u30fc\u30c8\u7d42\u4e86\u306e\u304a\u77e5\u3089\u305b\uff09
  */
-
+ 
 const TZ = 'Asia/Tokyo';
 const SOURCE_180DAY_ID = '1jRhfGPH2k3RBxXAUSmE5n5QETlXbu_eAlw9JUzHtkXM'; // 180\u65e5\u30d7\u30ed\u30b0\u30e9\u30e0\uff08\u6bce\u65e5\u306e\u30b9\u30c8\u30ec\u30c3\u30c1\u306e\u5272\u308a\u5f53\u3066\u5143\uff09
 const SOURCE_180DAY_GID = 1146111468;
@@ -28,18 +28,18 @@ const GOAL_HEAD = ['\u4f1a\u54e1ID', '\u540d\u524d', '\u5909\u66f4\u65e5', '\u67
 const GOAL_CHECK = ['\u78ba\u8a8d\u5f85\u3061', '\u78ba\u5b9a', '\u898b\u76f4\u3057\u3092\u304a\u9858\u3044', '\u9762\u8ac7\u3067\u76f8\u8ac7'];
 // \u5ef6\u9577\u4fdd\u8a3c\uff08\u5951\u7d04\u66f8 \u7b2c9\u6761\uff09\u306e\u5224\u5b9a\u306b\u4f7f\u3046\u4f1a\u54e1\u30b7\u30fc\u30c8\u306e\u5217
 const JUDGE_HEAD = ['\u76ee\u6a19\u306e\u78ba\u8a8d', '\u76ee\u6a19\u306e\u78ba\u8a8d\u65e5', '\u5ef6\u9577\u4fdd\u8a3c \u6e2c\u5b9a\u65e5', '\u5ef6\u9577\u4fdd\u8a3c \u6e2c\u5b9a\u5024', '\u5ef6\u9577\u4fdd\u8a3c \u8a18\u9332\u9031\u6570', '\u5ef6\u9577\u4fdd\u8a3c \u5224\u5b9a'];
-
+ 
 const SH = {
   member: '\u4f1a\u54e1', record: '\u6bce\u65e5\u306e\u8a18\u9332', photo: '\u59ff\u52e2\u5199\u771f', meal: '\u98df\u4e8b',
   video: '\u52d5\u753b\u30de\u30b9\u30bf\u30fc', lecture: '\u8b1b\u7fa9\u30de\u30b9\u30bf\u30fc', roadmap: '26\u9031\u30ed\u30fc\u30c9\u30de\u30c3\u30d7', daily: '\u6bce\u65e5\u306e\u30b9\u30c8\u30ec\u30c3\u30c1', month: '\u6708\u306e\u76ee\u6a19',
   goalLog: '\u76ee\u6a19\u306e\u5c65\u6b74'
 };
-
+ 
 // ============ \u5165\u53e3 ============
 function doGet() {
   return json_({ ok: true, app: 'Teras Lab. RESHAPE', time: now_() });
 }
-
+ 
 function doPost(e) {
   let req;
   try { req = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'bad_request' }); }
@@ -64,11 +64,11 @@ function doPost(e) {
     return json_({ ok: false, error: String(err && err.message || err) });
   }
 }
-
+ 
 function json_(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
-
+ 
 // ============ \u672c\u4eba\u78ba\u8a8d\uff08LINE\u30ed\u30b0\u30a4\u30f3\uff09 ============
 function identify_(req) {
   if (req.demo) {
@@ -92,7 +92,7 @@ function identify_(req) {
   cache.put(key, JSON.stringify(me), 600);
   return me;
 }
-
+ 
 // ============ \u8d77\u52d5\u6642\u306e\u30c7\u30fc\u30bf ============
 function boot_(me, req) {
   const members = table_(SH.member);
@@ -116,7 +116,7 @@ function boot_(me, req) {
     content: content_()
   };
 }
-
+ 
 function memberOut_(r) {
   const goals = [1, 2, 3].map(i => ({
     label: String(r['\u5352\u696d\u76ee\u6a19' + i] || ''),
@@ -140,13 +140,14 @@ function memberOut_(r) {
     goalCycle: num_(r['\u76ee\u6a19\u306e\u671f']) || (goals.length ? 1 : 0),
     goalCheck: String(r['\u76ee\u6a19\u306e\u78ba\u8a8d'] || ''), goalCheckAt: fmtDate_(r['\u76ee\u6a19\u306e\u78ba\u8a8d\u65e5']),
     noLimit: noLimit_(r),
+    fixUntil: fmtDateTime_(r['\u8a18\u9332\u306e\u4fee\u6b63 \u671f\u9650']), // \u8a18\u9332\u306e\u4fee\u6b63\u30e2\u30fc\u30c9\u306e\u671f\u9650\uff08\u7a7a\u306a\u3089\u9589\u3058\u3066\u3044\u308b\uff09
     judge: {
       at: fmtDate_(r['\u5ef6\u9577\u4fdd\u8a3c \u6e2c\u5b9a\u65e5']), values: String(r['\u5ef6\u9577\u4fdd\u8a3c \u6e2c\u5b9a\u5024'] || ''),
       weeks: String(r['\u5ef6\u9577\u4fdd\u8a3c \u8a18\u9332\u9031\u6570'] || ''), result: String(r['\u5ef6\u9577\u4fdd\u8a3c \u5224\u5b9a'] || '')
     }
   };
 }
-
+ 
 // \u76ee\u6a19\u306e\u5909\u66f4\u5c65\u6b74\uff08\u65b0\u3057\u3044\u9806\u3067\u306f\u306a\u304f\u3001\u53e4\u3044\u9806\u3067\u8fd4\u3059\uff09
 function goalLogOut_(r) {
   return {
@@ -159,17 +160,26 @@ function goalLogOf_(id) {
   return table_(SH.goalLog).rows.filter(r => String(r['\u4f1a\u54e1ID']) === id && r['\u5909\u66f4\u65e5']).map(goalLogOut_)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a._row - b._row)).map(x => { delete x._row; return x; });
 }
-
+ 
 // ---------- \u53d7\u8b1b\u671f\u9593\u3068\u5ef6\u9577\u4fdd\u8a3c ----------
+// \u5ef6\u9577\u4fdd\u8a3c\u306e\u300c\u9031\u300d\u306e\u8d77\u70b9\uff1d\u958b\u59cb\u65e5\uff08DAY1\uff09\uff1d\u4f1a\u54e1\u30b5\u30a4\u30c8\u306b\u767b\u9332\u3057\u305f\u65e5\u3002
+// \u7740\u91d1\u306e\u78ba\u8a8d\u304b\u3089\u30ea\u30f3\u30af\u3092\u6e21\u3059\u307e\u3067\u3001\u307e\u305f\u4f1a\u54e1\u304c\u767b\u9332\u3059\u308b\u307e\u3067\u306b\u65e5\u304c\u7a7a\u304f\u3053\u3068\u304c\u3042\u308a\u3001
+// \u652f\u6255\u65e5\u304b\u3089\u6570\u3048\u308b\u3068\u300c\u307e\u3060\u4f1a\u54e1\u30b5\u30a4\u30c8\u3092\u4f7f\u3048\u306a\u3044\u9031\u300d\u304c\u5224\u5b9a\u671f\u9593\u306b\u5165\u3063\u3066\u3057\u307e\u3046\u305f\u3081\u3001\u904b\u7528\u306b\u5408\u308f\u305b\u3066\u958b\u59cb\u65e5\u304b\u3089\u6570\u3048\u308b\u3002
+// \u203b \u30b5\u30dd\u30fc\u30c8\u671f\u9593\uff083\u30f6\u6708\u30fb6\u30f6\u6708\u306e\u65e5\uff09\u3068\u8fd4\u91d1\u306e\u8a08\u7b97\u306f\u3001\u5951\u7d04\u66f8\u3069\u304a\u308a\u652f\u6255\u65e5\uff08\u8d77\u7b97\u65e5\uff09\u306e\u307e\u307e\u3002\u3053\u3053\u3060\u3051\u306e\u8a71\u3002
+// \u203b \u5951\u7d04\u66f8 \u7b2c9\u6761\u7b2c2\u9805\u306f\u300c\u8d77\u7b97\u65e5\u304b\u3089\u300d\u3068\u66f8\u304b\u308c\u3066\u3044\u308b\u305f\u3081\u3001\u6b21\u306e\u7248\u3067\u300c\u958b\u59cb\u65e5\u304b\u3089\u300d\u306b\u6539\u3081\u308b\u5fc5\u8981\u304c\u3042\u308b\uff08\u5951\u7d04\u66f8\u307e\u3068\u3081 \u53c2\u7167\uff09\u3002
+// \u958b\u59cb\u65e5\u304c\u7a7a\u306e\u3068\u304d\u3060\u3051\u3001\u652f\u6255\u65e5\u3067\u4ee3\u7528\u3059\u308b\u3002
+function guaranteeStart_(r) { return parseYmd_(fmtDate_(r['\u958b\u59cb\u65e5\uff08DAY1\uff09'])) || parseYmd_(fmtDate_(r['\u652f\u6255\u65e5\uff08\u8d77\u7b97\u65e5\uff09'])); }
 // \u53d7\u8b1b\u671f\u9593\u306e\u7d42\u308f\u308a\uff1a\u652f\u6255\u65e5\u304b\u30896\u30f6\u6708\uff08VIP\u3067\u5ef6\u9577\u4fdd\u8a3c\u3092\u53d7\u3051\u305f\u5834\u5408\u306f9\u30f6\u6708\uff09
 function courseEnd_(r) {
+  if (noLimit_(r)) return null; // \u30b5\u30dd\u30fc\u30c8\u671f\u9650\u306a\u3057\uff080\u671f\u751f\u306a\u3069\uff09\uff1d\u671f\u9650\u3092\u6301\u305f\u306a\u3044\u3002\u8868\u5074\u306e courseEnd() \u3068\u540c\u3058
   let e = parseYmd_(fmtDate_(r['6\u30f6\u6708\u306e\u65e5\uff08\u652f\u6255\u65e5\u304b\u3089\uff09']));
-  if (!e) { const st = parseYmd_(fmtDate_(r['\u958b\u59cb\u65e5\uff08DAY1\uff09'])); if (st) e = new Date(st.getTime() + 181 * 864e5); }
+  if (!e) { const st = guaranteeStart_(r); if (st) e = new Date(st.getTime() + 181 * 864e5); }
   if (e && String(r['\u30d7\u30e9\u30f3'] || '') === 'VIP' && /\u5ef6\u9577\u3059\u308b/.test(String(r['\u5ef6\u9577\u5e0c\u671b'] || ''))) e = addMonths_(e, 3);
   // VIP\u306f\u5ef6\u9577\u4fdd\u8a3c\u306e\u6e2c\u5b9a\uff0826\u9031\u306e\u7d42\u4e86\u65e5\u304b\u30897\u65e5\u4ee5\u5185\uff09\u304c\u7d42\u308f\u308b\u307e\u3067\u306f\u4f7f\u3048\u308b\u3088\u3046\u306b\u3059\u308b
-  const st = parseYmd_(fmtDate_(r['\u958b\u59cb\u65e5\uff08DAY1\uff09']));
+  const st = guaranteeStart_(r);
   if (e && st && String(r['\u30d7\u30e9\u30f3'] || '') === 'VIP') { const j = new Date(st.getTime() + 188 * 864e5); if (j > e) e = j; }
-  if (e && String(r['\u30d7\u30e9\u30f3'] || '') === 'VIP' && joining_(r)) e = monthEnd_(supportEnd_(r) || e);
+  // \u5352\u696d\u751f\u30b3\u30df\u30e5\u30cb\u30c6\u30a3\u306b\u53c2\u52a0\u3059\u308b\u4eba\u306f\u3001\u30b5\u30dd\u30fc\u30c8\u7d42\u4e86\u65e5\u306e\u6708\u672b\u307e\u3067\u5ef6\u3070\u3059\u3002\u203b\u77ed\u304f\u306f\u3057\u306a\u3044\uff08\u8868\u5074 courseEnd() \u3068\u540c\u3058\uff09
+  if (e && String(r['\u30d7\u30e9\u30f3'] || '') === 'VIP' && joining_(r)) { const se = supportEnd_(r); if (se) { const me = monthEnd_(se); if (me > e) e = me; } }
   return e;
 }
 // \u5352\u696d\u751f\u30b3\u30df\u30e5\u30cb\u30c6\u30a3\u306b\u53c2\u52a0\u3059\u308b\u4eba\u306f\u3001\u30b5\u30dd\u30fc\u30c8\u7d42\u4e86\u65e5\u306e\u6708\u672b\u307e\u3067\u4eca\u306e\u30b5\u30dd\u30fc\u30c8\u3092\u7d9a\u3051\u3001\u7fcc\u67081\u65e5\u304b\u3089\u5207\u308a\u66ff\u3048\u308b
@@ -195,16 +205,31 @@ function courseOver_(r) {
   const e = courseEnd_(r);
   return !!(e && ymd_(e) < ymd_(new Date()));
 }
+// ---------- \u8a18\u9332\u306e\u4fee\u6b63\u30e2\u30fc\u30c9 ----------
+// \u4f1a\u54e1\u30b7\u30fc\u30c8\u306e\u300c\u8a18\u9332\u306e\u4fee\u6b63\u300d\u3092\u300c\u8a31\u53ef\u3059\u308b\u300d\u306b\u3059\u308b\u3068\u300124\u6642\u9593\u3060\u3051\u904e\u53bb\u306e\u8a18\u9332\u3092\u76f4\u305b\u308b\u3002
+// \u96fb\u6ce2\u306e\u4e0d\u8abf\u306a\u3069\u3067\u305d\u306e\u65e5\u306e\u3046\u3061\u306b\u4fdd\u5b58\u3067\u304d\u306a\u304b\u3063\u305f\u4f1a\u54e1\u304b\u3089\u7533\u8acb\u304c\u3042\u3063\u305f\u3068\u304d\u306b\u3001\u672c\u4eba\u306e\u64cd\u4f5c\u3067\u76f4\u3057\u3066\u3082\u3089\u3046\u305f\u3081\u306e\u4ed5\u7d44\u307f\u3002
+// \u203b \u5951\u7d04\u66f8 \u7b2c9\u67612\u9805\u306f\u300c\u5f8c\u65e5\u307e\u3068\u3081\u3066\u5165\u529b\u3057\u305f\u5206\u306f\u542b\u307e\u306a\u3044\u300d\u3068\u3057\u3066\u3044\u308b\u3002\u3053\u308c\u306f\u904b\u55b6\u306e\u88c1\u91cf\u306b\u3088\u308b\u6551\u6e08\u306a\u306e\u3067\u3001
+//    \u76f4\u3057\u305f\u65e5\u306f\u300c\u6bce\u65e5\u306e\u8a18\u9332\u300d\u306e\u300e\u3042\u3068\u304b\u3089\u4fee\u6b63\u300f\u5217\u306b\u5370\u304c\u6b8b\u308a\u3001Slack \u306b\u3082\u901a\u77e5\u3055\u308c\u308b\u3002
+function fixUntil_(r) {
+  const v = r && r['\u8a18\u9332\u306e\u4fee\u6b63 \u671f\u9650'];
+  if (!v) return null;
+  if (v instanceof Date) return v;
+  const d = new Date(String(v).replace(/-/g, '/'));
+  return isNaN(d.getTime()) ? null : d;
+}
+function fixOpen_(r) { const u = fixUntil_(r); return !!(u && u.getTime() > Date.now()); }
+
 // \u5ef6\u9577\u4fdd\u8a3c\u306e\u300c\u8a18\u9332\u3057\u305f\u65e5\u300d\uff1a\u30b9\u30c8\u30ec\u30c3\u30c1\u304b\u30c8\u30ec\u30fc\u30cb\u30f3\u30b0\u3092\u5b9f\u65bd\u3057\u3001\u305d\u306e\u65e5\u306e\u3046\u3061\u306b\u4fdd\u5b58\u3057\u305f\u65e5\uff08\u5951\u7d04\u66f8 \u7b2c9\u6761\u7b2c2\u9805\uff09
 function countable_(r) {
   if (!(r['\u30b9\u30c8\u30ec\u30c3\u30c1\u2460'] || r['\u30b9\u30c8\u30ec\u30c3\u30c1\u2461'] || r['\u30c8\u30ec\u30fc\u30cb\u30f3\u30b0'])) return false;
+  if (r['\u3042\u3068\u304b\u3089\u4fee\u6b63']) return true; // \u7ba1\u7406\u8005\u304c\u8a31\u53ef\u3057\u3066\u76f4\u3057\u305f\u65e5\u306f\u3001\u5f53\u65e5\u4fdd\u5b58\u3068\u307f\u306a\u3059
   const saved = String(r['\u4fdd\u5b58\u65e5\u6642'] || '');
   return !saved || saved.slice(0, 10) === fmtDate_(r['\u65e5\u4ed8']);
 }
 // \u5224\u5b9a\u671f\u9593\u306e\u3046\u3061\u3001\u90313\u65e5\u4ee5\u4e0a\u306e\u8a18\u9332\u304c\u3042\u3063\u305f\u9031\u306e\u6570
 function recordWeeks_(m, recRows) {
   const vip = String(m['\u30d7\u30e9\u30f3'] || '') === 'VIP', total = vip ? 26 : 13, need = vip ? 22 : 11;
-  const st = parseYmd_(fmtDate_(m['\u958b\u59cb\u65e5\uff08DAY1\uff09']));
+  const st = guaranteeStart_(m);
   const cnt = {};
   if (st) recRows.forEach(r => {
     if (String(r['\u4f1a\u54e1ID']) !== String(m['\u4f1a\u54e1ID']) || !countable_(r)) return;
@@ -217,7 +242,7 @@ function recordWeeks_(m, recRows) {
   let last4 = true; for (let w = total - 3; w <= total; w++) if ((cnt[w] || 0) < 3) last4 = false;
   return { ok: ok, total: total, need: need, last4: last4, pass: ok >= need || last4 };
 }
-
+ 
 function monthOut_(r) {
   return {
     n: num_(r['\u6708']), cycle: num_(r['\u671f']), date: fmtDate_(r['\u898b\u76f4\u3057\u65e5']),
@@ -230,7 +255,7 @@ function monthOut_(r) {
 function monthsOf_(id) {
   return table_(SH.month).rows.filter(r => String(r['\u4f1a\u54e1ID']) === id && num_(r['\u6708'])).map(monthOut_).sort((a, b) => a.n - b.n);
 }
-
+ 
 function recordOut_(r) {
   return {
     date: fmtDate_(r['\u65e5\u4ed8']), day: num_(r['DAY']),
@@ -241,14 +266,14 @@ function recordOut_(r) {
     note: String(r['\u3072\u3068\u3053\u3068'] || '')
   };
 }
-
+ 
 function photoOut_(r) {
   return {
     date: fmtDate_(r['\u64ae\u5f71\u65e5']), day: num_(r['DAY']), label: String(r['\u30bf\u30a4\u30df\u30f3\u30b0'] || ''),
     front: fileId_(r['\u6b63\u9762\u306e\u5199\u771f']), side: fileId_(r['\u6a2a\u5411\u304d\u306e\u5199\u771f']), comment: String(r['\u62c5\u5f53\u30b3\u30e1\u30f3\u30c8'] || '')
   };
 }
-
+ 
 // \u52d5\u753b\u30fb\u8b1b\u7fa9\u30fb\u30ed\u30fc\u30c9\u30de\u30c3\u30d7\u30fb\u6bce\u65e5\u306e\u30b9\u30c8\u30ec\u30c3\u30c1\uff0810\u5206\u30ad\u30e3\u30c3\u30b7\u30e5\uff09
 function content_() {
   const cache = CacheService.getScriptCache();
@@ -298,16 +323,22 @@ function content_() {
   if (n <= 4) cache.putAll(put, 600);
   return out;
 }
-
+ 
 // ============ \u4fdd\u5b58 ============
 function saveDay_(me, req) {
   const d = req.data || {};
   const today = fmtDate_(new Date());
   const date = String(d.date || today);
-  // \u8a18\u9332\u306f\u305d\u306e\u65e5\u306e\u3046\u3061\u306b\u4fdd\u5b58\u3057\u305f\u3082\u306e\u3060\u3051\uff08\u5951\u7d04\u66f8 \u7b2c9\u6761\u7b2c2\u9805\uff09\u3002\u65e5\u4ed8\u3092\u307e\u305f\u3044\u3067\u958b\u3044\u305f\u307e\u307e\u306e\u753b\u9762\u304b\u3089\u306f\u4fdd\u5b58\u3057\u306a\u3044
-  if (!me.demo && date !== today) throw new Error('date_changed');
   const m = findMember_(me.id);
   if (m && courseOver_(m)) throw new Error('course_over');
+  // \u8a18\u9332\u306f\u305d\u306e\u65e5\u306e\u3046\u3061\u306b\u4fdd\u5b58\u3057\u305f\u3082\u306e\u3060\u3051\uff08\u5951\u7d04\u66f8 \u7b2c9\u6761\u7b2c2\u9805\uff09\u3002\u65e5\u4ed8\u3092\u307e\u305f\u3044\u3067\u958b\u3044\u305f\u307e\u307e\u306e\u753b\u9762\u304b\u3089\u306f\u4fdd\u5b58\u3057\u306a\u3044\u3002
+  // \u305f\u3060\u3057\u300c\u8a18\u9332\u306e\u4fee\u6b63\u300d\u3092\u8a31\u53ef\u3057\u305f24\u6642\u9593\u3060\u3051\u306f\u3001\u958b\u59cb\u65e5\u301c\u4eca\u65e5\u306e\u7bc4\u56f2\u3067\u904e\u53bb\u306e\u65e5\u3092\u76f4\u305b\u308b
+  const fixing = !me.demo && date !== today;
+  if (fixing) {
+    if (!m || !fixOpen_(m)) throw new Error('date_changed');
+    const st = parseYmd_(fmtDate_(m['\u958b\u59cb\u65e5\uff08DAY1\uff09'])), dd = parseYmd_(date);
+    if (!st || !dd || ymd_(dd) < ymd_(st) || ymd_(dd) > today) throw new Error('date_changed');
+  }
   const row = {
     '\u65e5\u4ed8': date, '\u4f1a\u54e1ID': me.id, '\u540d\u524d': m ? m['\u540d\u524d'] : '', 'DAY': d.day || '', '\u9031': d.week || '',
     '\u30b9\u30c8\u30ec\u30c3\u30c1\u2460': d.s1 || '', '\u30b9\u30c8\u30ec\u30c3\u30c1\u2461': d.s2 || '', '\u30c8\u30ec\u30fc\u30cb\u30f3\u30b0': (d.train || []).join('\u30fb'),
@@ -316,46 +347,19 @@ function saveDay_(me, req) {
     '\u76ee\u6a191 \u3044\u307e': val_(d.g, 0), '\u76ee\u6a192 \u3044\u307e': val_(d.g, 1), '\u76ee\u6a193 \u3044\u307e': val_(d.g, 2),
     '\u3072\u3068\u3053\u3068': String(d.note || '').slice(0, 500), '\u4fdd\u5b58\u65e5\u6642': now_()
   };
-  ensureHeaders_(SH.record, ['\u76ee\u6a191 \u3044\u307e', '\u76ee\u6a192 \u3044\u307e', '\u76ee\u6a193 \u3044\u307e']);
+  if (fixing) row['\u3042\u3068\u304b\u3089\u4fee\u6b63'] = now_(); // \u76f4\u3057\u305f\u3068\u304d\u3060\u3051\u5370\u3092\u6b8b\u3059\uff08\u6307\u5b9a\u3057\u306a\u3044\u5217\u306f upsert_ \u304c\u305d\u306e\u307e\u307e\u4fdd\u3064\uff09
+  ensureHeaders_(SH.record, ['\u76ee\u6a191 \u3044\u307e', '\u76ee\u6a192 \u3044\u307e', '\u76ee\u6a193 \u3044\u307e', '\u3042\u3068\u304b\u3089\u4fee\u6b63']);
   upsert_(SH.record, r => String(r['\u4f1a\u54e1ID']) === me.id && fmtDate_(r['\u65e5\u4ed8']) === date, row);
   if (!me.demo) painAlert_(me, m, row);
+  if (fixing) {
+    notify_(':pencil2: *' + sesc_(memberName_(m)) + '\u3055\u3093\u304c\u904e\u53bb\u306e\u8a18\u9332\u3092\u76f4\u3057\u307e\u3057\u305f*\n'
+      + '\u5bfe\u8c61\u65e5\uff1a' + date + '\uff08DAY' + (d.day || '\u2014') + '\uff09\n'
+      + '\u5ef6\u9577\u4fdd\u8a3c\u3067\u306f\u300c\u305d\u306e\u65e5\u306b\u8a18\u9332\u3057\u305f\u65e5\u300d\u3068\u3057\u3066\u6570\u3048\u307e\u3059\u3002\u300c\u6bce\u65e5\u306e\u8a18\u9332\u300d\u306e\u300e\u3042\u3068\u304b\u3089\u4fee\u6b63\u300f\u5217\u306b\u5370\u304c\u6b8b\u308a\u307e\u3059\u3002\n'
+      + '\u300c\u8a18\u9332\u306e\u4fee\u6b63\u300d\u306f ' + fmtDateTime_(fixUntil_(m)) + ' \u306b\u81ea\u52d5\u3067\u9589\u3058\u307e\u3059');
+  }
   return { ok: true };
 }
-
-// ============ \u3072\u3068\u3053\u3068\u306b\u75db\u307f\u30fb\u4e0d\u8abf\u306e\u8a00\u8449\u304c\u3042\u3063\u305f\u3089Slack\u3078\uff08\u305d\u306e\u65e5\u306e\u30e1\u30cb\u30e5\u30fc\u4ed8\u304d\uff09 ============
-const PAIN_WORDS = /\u75db|\u3044\u305f\u3044|\u3044\u305f\u304f|\u30a4\u30bf|\u3064\u3089|\u8f9b|\u3057\u3073\u308c|\u75fa\u308c|\u9055\u548c\u611f|\u816b\u308c|\u306f\u308c|\u637b\u632b|\u306d\u3093\u3056|\u30ba\u30ad|\u30d4\u30ea\u30d4\u30ea|\u5f35\u308a|\u306f\u308a\u611f|\u3060\u308b|\u3057\u3093\u3069|\u52d5\u304b\u306a|\u4e0a\u304c\u3089\u306a|\u3042\u304c\u3089\u306a/;
-function painAlert_(me, m, row) {
-  try {
-    const note = String(row['\u3072\u3068\u3053\u3068'] || '').trim();
-    if (!note || !PAIN_WORDS.test(note)) return;
-    // \u540c\u3058\u65e5\u306b\u540c\u3058\u5185\u5bb9\u3067\u4fdd\u5b58\u3057\u76f4\u3057\u3066\u3082\u3001\u901a\u77e5\u306f1\u56de\u3060\u3051
-    const cache = CacheService.getScriptCache();
-    const key = 'pain_' + me.id.slice(-12) + '_' + String(row['\u65e5\u4ed8']).replace(/\//g, '');
-    const sig = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, note));
-    if (cache.get(key) === sig) return;
-    cache.put(key, sig, 21600);
-    const c = content_(), st = c.stretch || {}, tr = c.train || {};
-    const t = code => code ? code + '\u300c' + ((st[code] || [])[0] || '') + '\u300d' : '';
-    const tt = code => code + '\u300c' + ((tr[code] || [])[0] || '') + '\u300d';
-    const plan = m ? (m['\u30d7\u30e9\u30f3'] || '') : '';
-    const trains = String(row['\u30c8\u30ec\u30fc\u30cb\u30f3\u30b0'] || '').split('\u30fb').filter(Boolean);
-    notify_('\ud83e\ude79 ' + (m ? m['\u540d\u524d'] : me.id) + '\u3055\u3093\uff08' + plan + '\uff09\u306e\u3072\u3068\u3053\u3068\u306b\u3001\u4f53\u306e\u4e0d\u8abf\u304c\u66f8\u304b\u308c\u3066\u3044\u307e\u3059\n'
-      + '\u65e5\u4ed8\uff1a' + row['\u65e5\u4ed8'] + '\uff08DAY' + row['DAY'] + '\u30fb\u7b2c' + row['\u9031'] + '\u9031\uff09\n'
-      + '\u30b9\u30c8\u30ec\u30c3\u30c1\uff1a' + ([t(row['\u30b9\u30c8\u30ec\u30c3\u30c1\u2460']), t(row['\u30b9\u30c8\u30ec\u30c3\u30c1\u2461'])].filter(Boolean).join('\uff0f') || '\u30c1\u30a7\u30c3\u30af\u306a\u3057') + '\n'
-      + '\u30c8\u30ec\u30fc\u30cb\u30f3\u30b0\uff1a' + (trains.length ? trains.map(tt).join('\uff0f') : '\u30c1\u30a7\u30c3\u30af\u306a\u3057') + '\n'
-      + '\u3072\u3068\u3053\u3068\uff1a' + note + '\n'
-      + '<' + ADMIN_URL + '|\u7ba1\u7406\u8005\u30da\u30fc\u30b8>\u3067\u524d\u5f8c\u306e\u8a18\u9332\u3082\u78ba\u8a8d\u3067\u304d\u307e\u3059');
-  } catch (e) { Logger.log('painAlert_\uff1a' + e.message); }
-}
-
-// \u7ba1\u7406\u8005\u30da\u30fc\u30b8\u7528\uff1a\u4eca\u65e5\u30fb\u6628\u65e5\u306e\u30e1\u30cb\u30e5\u30fc\u3092\u51fa\u3059\u305f\u3081\u306e\u756a\u53f7\u2192\u30bf\u30a4\u30c8\u30eb
-function adminMenu_() {
-  const c = content_(), st = {}, tr = {};
-  Object.keys(c.stretch || {}).forEach(k => { st[k] = c.stretch[k][0]; });
-  Object.keys(c.train || {}).forEach(k => { tr[k] = c.train[k][0]; });
-  return { stretch: st, train: tr, daily: (c.daily || []).map(d => [d[3], d[4]]), roadmap: (c.roadmap || []).map(r => [r.week, r.train]) };
-}
-
+ 
 function saveGoal_(me, req) {
   const g = req.goal || {};
   const t = g.targets || [];
@@ -418,7 +422,7 @@ function saveGoal_(me, req) {
   const after = findMember_(me.id);
   return { ok: true, months: monthsOf_(me.id), goalLog: goalLogOf_(me.id), goalCheck: String(after['\u76ee\u6a19\u306e\u78ba\u8a8d'] || ''), goalCheckAt: fmtDate_(after['\u76ee\u6a19\u306e\u78ba\u8a8d\u65e5']) };
 }
-
+ 
 function saveReview_(me, req) {
   const v = req.review || {};
   const n = Number(v.n); if (!n) throw new Error('bad_month');
@@ -442,13 +446,13 @@ function saveReview_(me, req) {
   }
   return { ok: true, months: monthsOf_(me.id) };
 }
-
+ 
 // ============ \u5ef6\u9577\u4fdd\u8a3c\u306e\u6e2c\u5b9a\u3068\u5224\u5b9a\uff08\u5951\u7d04\u66f8 \u7b2c9\u6761\uff09 ============
 // \u5224\u5b9a\u671f\u9593\uff08STANDARD 13\u9031\u30fbVIP 26\u9031\uff09\u306e\u7d42\u4e86\u65e5\u304b\u30897\u65e5\u4ee5\u5185\u306b\u3001\u53d7\u8b1b\u958b\u59cb\u6642\u3068\u540c\u3058\u65b9\u6cd5\u3067\u6e2c\u3063\u305f\u6570\u5024\u3092\u5165\u529b\u3057\u3066\u3082\u3089\u3046
 function saveJudge_(me, req) {
   const m = findMember_(me.id); if (!m) throw new Error('member_not_found');
   const vip = String(m['\u30d7\u30e9\u30f3'] || '') === 'VIP', total = vip ? 26 : 13;
-  const st = parseYmd_(fmtDate_(m['\u958b\u59cb\u65e5\uff08DAY1\uff09'])); if (!st) throw new Error('not_started');
+  const st = guaranteeStart_(m); if (!st) throw new Error('not_started');
   const today = parseYmd_(fmtDate_(new Date()));
   const day = Math.round((today - st) / 864e5) + 1;
   if (!me.demo && (day < total * 7 || day > total * 7 + 7)) throw new Error('judge_closed');
@@ -477,12 +481,12 @@ function saveJudge_(me, req) {
   }
   return { ok: true, at: fmtDate_(new Date()) };
 }
-
+ 
 // ============ \u6bce\u6708\u306e\u898b\u76f4\u3057\u30ea\u30de\u30a4\u30f3\u30c9\uff08\u6bce\u671d9\u6642\u306b\u81ea\u52d5\u5b9f\u884c\uff09 ============
 function ymd_(d) { return d.getFullYear() + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + ('0' + d.getDate()).slice(-2); }
 function parseYmd_(s) { const m = String(s || '').match(/(\d{4})\/(\d{1,2})\/(\d{1,2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
 function addMonths_(d, n) { const x = new Date(d.getTime()); x.setMonth(x.getMonth() + n); return x; }
-
+ 
 function monthlyReminder() {
   const token = prop_('LINE_MESSAGING_TOKEN');
   if (!token) throw new Error('LINE_MESSAGING_TOKEN \u304c\u672a\u8a2d\u5b9a\u306e\u305f\u3081\u3001\u6bce\u6708\u306e\u898b\u76f4\u3057\u30ea\u30de\u30a4\u30f3\u30c9\u3092\u9001\u308c\u307e\u305b\u3093\u3067\u3057\u305f');
@@ -525,12 +529,12 @@ function monthlyReminder() {
   // \u5931\u6557\u304c\u3042\u308c\u3070\u30a8\u30e9\u30fc\u306b\u3059\u308b \u2192 Google\u304b\u3089\u52a0\u85e4\u3055\u3093\u306b\u30a8\u30e9\u30fc\u901a\u77e5\u30e1\u30fc\u30eb\u304c\u5c4a\u304f
   if (failed.length) throw new Error('\u6bce\u6708\u306e\u898b\u76f4\u3057\u30ea\u30de\u30a4\u30f3\u30c9\u3092\u9001\u308c\u306a\u304b\u3063\u305f\u4f1a\u54e1\u304c\u3044\u307e\u3059\uff1a' + failed.join('\u3001'));
 }
-
+ 
 /** \u52d5\u4f5c\u78ba\u8a8d\u7528\uff1aSlack\u306b\u30c6\u30b9\u30c8\u306e\u304a\u77e5\u3089\u305b\u30921\u901a\u9001\u308b */
 function testSlack() {
   Logger.log(notify_(':white_check_mark: RESHAPE\u304b\u3089\u306e\u30c6\u30b9\u30c8\u901a\u77e5\u3067\u3059\u3002\u76ee\u6a19\u306e\u8a2d\u5b9a\u30fb\u5909\u66f4\u3001\u5ef6\u9577\u4fdd\u8a3c\u306e\u6e2c\u5b9a\u3001\u76ee\u6a19\u672a\u8a18\u5165\u306e\u304a\u77e5\u3089\u305b\u304c\u3053\u306e\u30c1\u30e3\u30f3\u30cd\u30eb\u306b\u5c4a\u304d\u307e\u3059\u3002') ? '\u9001\u4fe1\u3057\u307e\u3057\u305f' : '\u9001\u308c\u307e\u305b\u3093\u3067\u3057\u305f\uff08SLACK_WEBHOOK_URL \u3092\u78ba\u8a8d\u3057\u3066\u304f\u3060\u3055\u3044\uff09');
 }
-
+ 
 /** \u52d5\u4f5c\u78ba\u8a8d\u7528\uff1a\u4f1a\u54e1\u30b7\u30fc\u30c8\u306e\u300c\u30e1\u30e2\u300d\u306b\u300c\u30c6\u30b9\u30c8\u9001\u4fe1\u300d\u3068\u66f8\u3044\u305f\u4eba\u306b\u3060\u3051\u3001\u898b\u76f4\u3057\u306e\u6848\u5185\u3092\u9001\u308b */
 function testPush() {
   const token = prop_('LINE_MESSAGING_TOKEN');
@@ -546,7 +550,7 @@ function testPush() {
     Logger.log((r['\u540d\u524d'] || '') + '\uff1a' + res.getResponseCode() + ' ' + res.getContentText());
   });
 }
-
+ 
 function uploadPhoto_(me, req) {
   const p = req.photo || {};
   const m = findMember_(me.id); if (!m) throw new Error('member_not_found');
@@ -569,14 +573,14 @@ function uploadPhoto_(me, req) {
   }
   return { ok: true, fileId: file.getId() };
 }
-
+ 
 function getPhoto_(me, req) {
   const id = String(req.fileId || '');
   const own = table_(SH.photo).rows.some(r => String(r['\u4f1a\u54e1ID']) === me.id && (fileId_(r['\u6b63\u9762\u306e\u5199\u771f']) === id || fileId_(r['\u6a2a\u5411\u304d\u306e\u5199\u771f']) === id));
   if (!own) throw new Error('not_allowed');
   return { ok: true, dataUrl: thumb_(id) };
 }
-
+ 
 // \u4f1a\u54e1\u304c\u81ea\u5206\u306e\u5199\u771f\u3092\u524a\u9664\uff08\u30c9\u30e9\u30a4\u30d6\u306e\u30d5\u30a1\u30a4\u30eb\u306f\u30b4\u30df\u7bb1\u3078\uff1d30\u65e5\u9593\u306f\u5fa9\u5143\u3067\u304d\u308b\uff09
 function deletePhoto_(me, req) {
   const id = String(req.fileId || '');
@@ -590,13 +594,13 @@ function deletePhoto_(me, req) {
   try { DriveApp.getFileById(id).setTrashed(true); } catch (e) { /* \u30d5\u30a1\u30a4\u30eb\u304c\u898b\u3064\u304b\u3089\u306a\u304f\u3066\u3082\u8a18\u9332\u306f\u6d88\u3059 */ }
   return { ok: true };
 }
-
+ 
 function thumb_(id) {
   const f = DriveApp.getFileById(id);
   const b = f.getThumbnail() || f.getBlob();
   return 'data:' + (b.getContentType() || 'image/jpeg') + ';base64,' + Utilities.base64Encode(b.getBytes());
 }
-
+ 
 // ============ \u98df\u4e8b\u30b5\u30dd\u30fc\u30c8 ============
 function meal_(me, req) {
   const key = prop_('ANTHROPIC_API_KEY');
@@ -644,7 +648,7 @@ function meal_(me, req) {
   appendRow_(SH.meal, { '\u65e5\u6642': now_(), '\u4f1a\u54e1ID': me.id, '\u540d\u524d': m ? m['\u540d\u524d'] : '', '\u9001\u3063\u305f\u5185\u5bb9': text, '\u5199\u771f': photoUrl, '\u81ea\u52d5\u8fd4\u4fe1': reply });
   return { ok: true, reply: reply };
 }
-
+ 
 // ============ Slack\u901a\u77e5 ============
 function sesc_(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function memberName_(r) { return String((r && (r['\u540d\u524d'] || r['LINE\u8868\u793a\u540d'])) || '\uff08\u540d\u524d\u672a\u767b\u9332\uff09'); }
@@ -658,7 +662,7 @@ function notify_(text) {
     return true;
   } catch (e) { Logger.log('Slack\u3078\u306e\u9001\u4fe1\u306b\u5931\u6557\uff1a' + e.message); return false; }
 }
-
+ 
 // ============ \u516c\u5f0fLINE\u306e\u53cb\u3060\u3061\u8ffd\u52a0\uff08Webhook\uff09\u2192 \u4f1a\u54e1\u30b7\u30fc\u30c8\u306b\u300c\u627f\u8a8d\u5f85\u3061\u300d\u3067\u767b\u9332\u3057\u3001LINE\u767b\u9332\u65e5\u3092\u6b8b\u3059 ============
 function lineWebhook_(req) {
   const token = prop_('LINE_MESSAGING_TOKEN');
@@ -678,7 +682,7 @@ function lineWebhook_(req) {
   });
   return { ok: true };
 }
-
+ 
 // ============ \u76ee\u6a19\u304c\u672a\u8a18\u5165\u306e\u4eba\u3092Slack\u3067\u77e5\u3089\u305b\u308b\uff08\u6bce\u671d9\u6642\u306b\u81ea\u52d5\u5b9f\u884c\uff09 ============
 // LINE\u767b\u9332\u65e5\u304b\u30893\u65e5\u305f\u3063\u3066\u3082\u76ee\u6a19\u304c\u672a\u8a18\u5165 \u2192 1\u56de\u76ee\u30017\u65e5\u305f\u3063\u3066\u3082\u672a\u8a18\u5165\uff081\u56de\u76ee\u304b\u30894\u65e5\u4ee5\u4e0a\u3042\u3068\uff09\u2192 2\u56de\u76ee\u3002\u9001\u4fe1\u7528\u306e\u30e1\u30c3\u30bb\u30fc\u30b8\u3082\u4ed8\u3051\u308b
 function goalReminder() {
@@ -711,7 +715,7 @@ function goalReminder() {
   const ok = notify_(':bell: *\u76ee\u6a19\u306e\u8a18\u5165\u304c\u307e\u3060\u306e\u65b9\u304c\u3044\u307e\u3059\uff08' + items.length + '\u540d\uff09*\n\u4e0b\u306e\u30e1\u30c3\u30bb\u30fc\u30b8\u3092\u30b3\u30d4\u30fc\u3057\u3066\u3001\u305d\u306e\u65b9\u306e\u516c\u5f0fLINE\u306b\u9001\u3063\u3066\u304f\u3060\u3055\u3044\u3002\n\n' + blocks.join('\n\n'));
   if (ok) items.forEach(x => updateMember_(x.id, { '\u76ee\u6a19\u30ea\u30de\u30a4\u30f3\u30c9\u56de\u6570': x.step, '\u76ee\u6a19\u30ea\u30de\u30a4\u30f3\u30c9\u901a\u77e5\u65e5': fmtDate_(new Date()) }));
 }
-
+ 
 // \u76ee\u6a19\u672a\u8a18\u5165\u306e\u4eba\u306b\u9001\u308b\u30e1\u30c3\u30bb\u30fc\u30b8\uff08\u52a0\u85e4\u3055\u3093\u304cSlack\u304b\u3089\u30b3\u30d4\u30fc\u3057\u3066\u516c\u5f0fLINE\u3067\u9001\u308b\uff09
 // STANDARD\u306b\u306f\u9762\u8ac7\u304c\u306a\u3044\u306e\u3067\u9762\u8ac7\u306b\u89e6\u308c\u305a\u3001\u300c\u3053\u306eLINE\u3067\u3084\u308a\u53d6\u308a\u3057\u306a\u304c\u3089\u4e00\u7dd2\u306b\u6c7a\u3081\u308b\u300d\u5f62\u306b\u3059\u308b
 function goalReminderText_(name, plan, step) {
@@ -734,10 +738,11 @@ function goalReminderText_(name, plan, step) {
       : '\u3053\u306eLINE\u306b\u8fd4\u4fe1\u3092\u3082\u3089\u3048\u305f\u3089\u3001\u305d\u3053\u304b\u3089\u4e00\u7dd2\u306b\u9032\u3081\u3066\u3044\u304d\u307e\u3059\u306d\ud83d\ude0a\n')
     + '\n\u25bc \u76ee\u6a19\u8a2d\u5b9a\u306f\u3053\u3061\u3089\n' + LIFF_URL;
 }
-
+ 
 // ============ \u30b5\u30dd\u30fc\u30c8\u7d42\u4e86\u306e\u304a\u77e5\u3089\u305b\uff08\u6bce\u671d9\u6642\u306b\u81ea\u52d5\u5b9f\u884c\u30fbSlack\uff09 ============
 // \u7d42\u4e86\u306e30\u65e5\u524d\u30fb7\u65e5\u524d\u30fb\u5f53\u65e5\u306b\u3001\u9001\u4fe1\u7528\u30e1\u30c3\u30bb\u30fc\u30b8\u3064\u304d\u3067\u77e5\u3089\u305b\u308b\u3002\u30b3\u30df\u30e5\u30cb\u30c6\u30a3\u306b\u53c2\u52a0\u3059\u308b\u4eba\u306f\u3001\u6708\u672b\u306e\u3064\u306a\u304e\u671f\u9593\u306e\u7d42\u308f\u308a\u306b\u3082\u77e5\u3089\u305b\u308b
 const END_HEAD = ['\u7d42\u4e86\u6848\u5185 30\u65e5\u524d', '\u7d42\u4e86\u6848\u5185 7\u65e5\u524d', '\u7d42\u4e86\u6848\u5185 \u5f53\u65e5', '\u7d42\u4e86\u6848\u5185 \u5207\u308a\u66ff\u3048'];
+const FIX_HEAD = ['\u8a18\u9332\u306e\u4fee\u6b63', '\u8a18\u9332\u306e\u4fee\u6b63 \u671f\u9650'];
 function supportReminder() {
   ensureHeaders_(SH.member, END_HEAD);
   const today = parseYmd_(fmtDate_(new Date()));
@@ -760,7 +765,7 @@ function supportReminder() {
   const blocks = items.map(x => {
     const r = x.r, name = memberName_(r), plan = String(r['\u30d7\u30e9\u30f3'] || ''), ext = /\u5ef6\u9577\u3059\u308b/.test(String(r['\u5ef6\u9577\u5e0c\u671b'] || ''));
     const comm = String(r['\u5352\u696d\u751f\u30b3\u30df\u30e5\u30cb\u30c6\u30a3\u53c2\u52a0\u5e0c\u671b'] || '\u672a\u78ba\u8a8d');
-    const st = parseYmd_(fmtDate_(r['\u958b\u59cb\u65e5\uff08DAY1\uff09'])), periodOver = st && Math.round((today - st) / 864e5) + 1 > x.w.total * 7;
+    const st = guaranteeStart_(r), periodOver = st && Math.round((today - st) / 864e5) + 1 > x.w.total * 7;
     const judged = String(r['\u5ef6\u9577\u4fdd\u8a3c \u5224\u5b9a'] || '');
     const g = ext ? '\u5ef6\u9577\u4e2d' : judged ? judged : x.w.pass ? '\u8a18\u9332\u306e\u6761\u4ef6\u3092\u30af\u30ea\u30a2\uff08' + x.w.ok + '/' + x.w.total + '\u9031\uff09\u30fb\u6e2c\u5b9a\u5f85\u3061' : periodOver ? '\u5bfe\u8c61\u5916\uff08\u8a18\u9332\u306e\u9031\u6570\u304c\u4e0d\u8db3\uff09' : '\u8a18\u9332 ' + x.w.ok + '/' + x.w.total + '\u9031\uff08\u6761\u4ef6 ' + x.w.need + '\u9031\u3002\u6700\u5f8c\u306e4\u9031\u9593\u3059\u3079\u3066\u90313\u65e5\u4ee5\u4e0a\u3067\u3082\u5bfe\u8c61\uff09';
     x.pending = !ext && !judged && x.w.pass;
@@ -775,7 +780,7 @@ function supportReminder() {
   const ok = notify_(':hourglass_flowing_sand: *\u30b5\u30dd\u30fc\u30c8\u671f\u9593\u306e\u304a\u77e5\u3089\u305b\uff08' + items.length + '\u540d\uff09*\n\u4e0b\u306e\u30e1\u30c3\u30bb\u30fc\u30b8\u3092\u30b3\u30d4\u30fc\u3057\u3066\u3001\u305d\u306e\u65b9\u306e\u516c\u5f0fLINE\u306b\u9001\u3063\u3066\u304f\u3060\u3055\u3044\u3002\n\n' + blocks.join('\n\n'));
   if (ok) items.forEach(x => { const u = {}; u['\u7d42\u4e86\u6848\u5185 ' + x.step] = fmtDate_(new Date()); updateMember_(x.id, u); });
 }
-
+ 
 function supportReminderText_(r, x) {
   const name = memberName_(r), vip = String(r['\u30d7\u30e9\u30f3'] || '') === 'VIP', ext = /\u5ef6\u9577\u3059\u308b/.test(String(r['\u5ef6\u9577\u5e0c\u671b'] || ''));
   const md = d => (d.getMonth() + 1) + '\u6708' + d.getDate() + '\u65e5';
@@ -820,6 +825,223 @@ function supportReminderText_(r, x) {
       : '\n\u3053\u306eLINE\u3067\u306e\u3054\u8cea\u554f\u3078\u306e\u304a\u8fd4\u4e8b\u306f\u3001\u672c\u65e5\u3067\u7d42\u4e86\u3068\u306a\u308a\u307e\u3059\u3002\n')
     + '\u5352\u696d\u751f\u30b3\u30df\u30e5\u30cb\u30c6\u30a3\u306b\u306f\u3001\u3042\u3068\u304b\u3089\u3067\u3082\u53c2\u52a0\u3067\u304d\u307e\u3059\u3002\u7d9a\u3051\u305f\u304f\u306a\u3063\u305f\u3068\u304d\u306f\u3001\u3044\u3064\u3067\u3082\u58f0\u3092\u304b\u3051\u3066\u304f\u3060\u3055\u3044\ud83d\ude0a';
 }
+ 
+// ============ Stripe \u9023\u643a\uff08\u652f\u6255\u65e5\u306e\u81ea\u52d5\u8a18\u5165\uff09 ============
+// \u3084\u308b\u3053\u3068\uff1aStripe \u306e\u6210\u529f\u3057\u305f\u6c7a\u6e08\u3092\u8aad\u307f\u3001\u4f1a\u54e1\u30b7\u30fc\u30c8\u306e\u300c\u652f\u6255\u65e5\uff08\u8d77\u7b97\u65e5\uff09\u300d\u304c\u7a7a\u306e\u4eba\u306b\u81ea\u52d5\u3067\u5165\u308c\u308b\u3002
+// \u3084\u3089\u306a\u3044\u3053\u3068\uff1a\u884c\u306e\u8ffd\u52a0\uff08Stripe \u306e\u9867\u5ba2\u5168\u54e1\u304c RESHAPE \u306e\u4f1a\u54e1\u3067\u306f\u306a\u3044\u305f\u3081\uff09\u3002\u4f1a\u54e1ID\u306e\u8a18\u5165\u3002\u5165\u3063\u3066\u3044\u308b\u652f\u6255\u65e5\u306e\u4e0a\u66f8\u304d\u3002
+// \u7167\u5408\u306f\u300c\u30e1\u30fc\u30eb\u300d\u5217\u3068 Stripe \u306e\u9818\u53ce\u30e1\u30fc\u30eb\u3067\u884c\u3046\u3002\u30e1\u30fc\u30eb\u304c\u7a7a\u306e\u884c\u306f\u4f55\u3082\u3057\u306a\u3044\u3002
+// \u5fc5\u8981\u306a\u3082\u306e\uff1a\u30b9\u30af\u30ea\u30d7\u30c8\u30d7\u30ed\u30d1\u30c6\u30a3 STRIPE_SECRET_KEY\uff08\u8aad\u307f\u53d6\u308a\u3060\u3051\u306e\u5236\u9650\u4ed8\u304d\u30ad\u30fc\uff09\u3002
+const STRIPE_HEAD = ['\u30e1\u30fc\u30eb', 'Stripe\u6c7a\u6e08\u65e5', 'Stripe\u6c7a\u6e08\u984d', 'Stripe\u6c7a\u6e08ID', 'Stripe\u7167\u5408\u65e5'];
+// RESHAPE \u306e\u91d1\u984d\u3060\u3051\u3092\u5bfe\u8c61\u306b\u3059\u308b\uff08\u307b\u304b\u306e\u8b1b\u5ea7\u30fb\u30b5\u30d6\u30b9\u30af\u306e\u6c7a\u6e08\u3092\u62fe\u308f\u306a\u3044\u305f\u3081\uff09
+const STRIPE_AMOUNTS = {
+  149800: { plan: 'STANDARD', kind: '\u672c\u4f53' },
+  214800: { plan: 'STANDARD', kind: '\u672c\u4f53' },
+  350000: { plan: 'VIP', kind: '\u672c\u4f53' },
+  498000: { plan: 'VIP', kind: '\u672c\u4f53' },
+  200200: { plan: 'VIP', kind: '\u5dee\u984d' },
+  348200: { plan: 'VIP', kind: '\u5dee\u984d' },
+  283200: { plan: 'VIP', kind: '\u5dee\u984d' }
+};
+
+function stripeSync() {
+  const key = prop_('STRIPE_SECRET_KEY');
+  if (!key) { Logger.log('STRIPE_SECRET_KEY \u304c\u8a2d\u5b9a\u3055\u308c\u3066\u3044\u307e\u305b\u3093'); return; }
+  ensureHeaders_(SH.member, STRIPE_HEAD);
+  const charges = stripeCharges_(key, Math.floor((Date.now() - 400 * 864e5) / 1000));
+
+  // RESHAPE \u306e\u91d1\u984d\u306e\u6c7a\u6e08\u3060\u3051\u3092\u3001\u30e1\u30fc\u30eb\u3054\u3068\u306b\u53e4\u3044\u9806\u3067\u307e\u3068\u3081\u308b
+  const byMail = {};
+  charges.forEach(c => {
+    if (c.status !== 'succeeded' || !STRIPE_AMOUNTS[c.amount]) return;
+    const mail = stripeMail_(c);
+    if (!mail) return;
+    (byMail[mail] = byMail[mail] || []).push(c);
+  });
+  Object.keys(byMail).forEach(m => byMail[m].sort((a, b) => a.created - b.created));
+
+  const today = ymd_(new Date());
+  const filled = [], diff = [], upgraded = [], noMail = [];
+  table_(SH.member).rows.forEach(r => {
+    const id = String(r['\u4f1a\u54e1ID'] || '');
+    if (!id || /^SAMPLE-/.test(id)) return;
+    const mail = String(r['\u30e1\u30fc\u30eb'] || '').trim().toLowerCase();
+    if (!mail) { if (!r['\u652f\u6255\u65e5\uff08\u8d77\u7b97\u65e5\uff09']) noMail.push(memberName_(r)); return; }
+    const list = byMail[mail];
+    if (!list || !list.length) return;
+
+    // \u652f\u6255\u65e5\u306e\u5019\u88dc\uff1d\u3044\u3061\u3070\u3093\u53e4\u3044\u300c\u672c\u4f53\u300d\u306e\u6c7a\u6e08\uff08\u5dee\u984d\u306f\u30d7\u30e9\u30f3\u5909\u66f4\u306a\u306e\u3067\u8d77\u7b97\u65e5\u306b\u3057\u306a\u3044\uff09
+    const main = list.filter(c => STRIPE_AMOUNTS[c.amount].kind === '\u672c\u4f53')[0];
+    const upd = {};
+    if (main) {
+      const paidAt = ymd_(new Date(main.created * 1000));
+      const cur = fmtDate_(r['\u652f\u6255\u65e5\uff08\u8d77\u7b97\u65e5\uff09']);
+      if (!cur) { upd['\u652f\u6255\u65e5\uff08\u8d77\u7b97\u65e5\uff09'] = paidAt; filled.push({ r: r, at: paidAt, amount: main.amount }); }
+      else if (cur !== paidAt) { diff.push({ r: r, sheet: cur, stripe: paidAt, amount: main.amount }); }
+      upd['Stripe\u6c7a\u6e08\u65e5'] = paidAt;
+      upd['Stripe\u6c7a\u6e08\u984d'] = main.amount;
+      upd['Stripe\u6c7a\u6e08ID'] = main.id;
+      if (!String(r['\u30d7\u30e9\u30f3'] || '').trim()) upd['\u30d7\u30e9\u30f3'] = STRIPE_AMOUNTS[main.amount].plan;
+    }
+    // \u5dee\u984d\u306e\u6c7a\u6e08\uff08STANDARD\u2192VIP \u306e\u5909\u66f4\uff09\u306f\u304a\u77e5\u3089\u305b\u3060\u3051\u3002\u652f\u6255\u65e5\u306f\u904b\u7528\u3067\u5224\u65ad\u3059\u308b
+    const sub = list.filter(c => STRIPE_AMOUNTS[c.amount].kind === '\u5dee\u984d');
+    sub.forEach(c => upgraded.push({ r: r, at: ymd_(new Date(c.created * 1000)), amount: c.amount }));
+    upd['Stripe\u7167\u5408\u65e5'] = today;
+    updateMember_(id, upd);
+  });
+
+  const L = [];
+  if (filled.length) L.push('*\u652f\u6255\u65e5\u3092\u81ea\u52d5\u3067\u5165\u308c\u307e\u3057\u305f\uff08' + filled.length + '\u540d\uff09*\n' + filled.map(x => '\u2022 ' + sesc_(memberName_(x.r)) + '\u3055\u3093\uff1a' + x.at + '\uff08' + x.amount.toLocaleString() + '\u5186\uff09').join('\n'));
+  if (diff.length) L.push('*\u30b7\u30fc\u30c8\u306e\u652f\u6255\u65e5\u3068 Stripe \u306e\u6c7a\u6e08\u65e5\u304c\u9055\u3044\u307e\u3059\uff08' + diff.length + '\u540d\uff09*\u3000\u4e0a\u66f8\u304d\u306f\u3057\u3066\u3044\u307e\u305b\u3093\u3002\u3069\u3061\u3089\u304c\u6b63\u3057\u3044\u304b\u78ba\u8a8d\u3057\u3066\u304f\u3060\u3055\u3044\u3002\n'
+    + diff.map(x => '\u2022 ' + sesc_(memberName_(x.r)) + '\u3055\u3093\uff1a\u30b7\u30fc\u30c8 ' + x.sheet + ' \uff0f Stripe ' + x.stripe + '\uff08' + x.amount.toLocaleString() + '\u5186\uff09').join('\n'));
+  if (upgraded.length) L.push('*\u30d7\u30e9\u30f3\u5909\u66f4\uff08\u5dee\u984d\uff09\u306e\u6c7a\u6e08\u304c\u3042\u308a\u307e\u3059\uff08' + upgraded.length + '\u4ef6\uff09*\u3000\u5951\u7d04\u66f8 \u7b2c10\u6761\u306e2\u30fb\u5408\u610f\u66f8\u3069\u304a\u308a\u306b\u624b\u7d9a\u304d\u3057\u3066\u304f\u3060\u3055\u3044\u3002\n'
+    + upgraded.map(x => '\u2022 ' + sesc_(memberName_(x.r)) + '\u3055\u3093\uff1a' + x.at + '\uff08\u5dee\u984d ' + x.amount.toLocaleString() + '\u5186\uff09').join('\n'));
+  if (noMail.length) L.push('*\u30e1\u30fc\u30eb\u6b04\u304c\u7a7a\u3067\u3001\u652f\u6255\u65e5\u3082\u7a7a\u306e\u65b9\uff08' + noMail.length + '\u540d\uff09*\u3000\u4f1a\u54e1\u30b7\u30fc\u30c8\u306e\u300c\u30e1\u30fc\u30eb\u300d\u306b\u7533\u8fbc\u66f8\u306e\u30e1\u30fc\u30eb\u3092\u5165\u308c\u308b\u3068\u3001\u6b21\u56de\u304b\u3089\u81ea\u52d5\u3067\u5165\u308a\u307e\u3059\u3002\n'
+    + noMail.map(n => '\u2022 ' + sesc_(n) + '\u3055\u3093').join('\n'));
+
+  if (!L.length) { Logger.log('Stripe\u7167\u5408\uff1a\u77e5\u3089\u305b\u308b\u3053\u3068\u306f\u3042\u308a\u307e\u305b\u3093'); return; }
+  notify_(':credit_card: *Stripe \u3068\u4f1a\u54e1\u30b7\u30fc\u30c8\u306e\u7167\u5408*\n\n' + L.join('\n\n'));
+}
+
+// \u6c7a\u6e08\u306e\u9818\u53ce\u30e1\u30fc\u30eb\uff08billing_details.email \u304c\u7121\u3051\u308c\u3070 receipt_email\uff09
+function stripeMail_(c) {
+  const b = (c.billing_details && c.billing_details.email) || c.receipt_email || '';
+  return String(b).trim().toLowerCase();
+}
+
+// Stripe \u304b\u3089\u6210\u529f\u3057\u305f\u6c7a\u6e08\u3092\u53d6\u308b\uff08100\u4ef6\u305a\u3064\u3001\u6700\u592710\u30da\u30fc\u30b8\uff09
+function stripeCharges_(key, since) {
+  const out = [];
+  let after = '';
+  for (let i = 0; i < 10; i++) {
+    const url = 'https://api.stripe.com/v1/charges?limit=100&created[gte]=' + since + (after ? '&starting_after=' + after : '');
+    const res = UrlFetchApp.fetch(url, { headers: { Authorization: 'Bearer ' + key }, muteHttpExceptions: true });
+    if (res.getResponseCode() !== 200) throw new Error('Stripe \u306e\u8aad\u307f\u53d6\u308a\u306b\u5931\u6557\uff08' + res.getResponseCode() + '\uff09\uff1a' + res.getContentText().slice(0, 300));
+    const j = JSON.parse(res.getContentText());
+    (j.data || []).forEach(c => out.push(c));
+    if (!j.has_more || !j.data.length) break;
+    after = j.data[j.data.length - 1].id;
+  }
+  return out;
+}
+
+// ============ \u3072\u3068\u3053\u3068\u306b\u75db\u307f\u30fb\u4e0d\u8abf\u306e\u8a00\u8449\u304c\u3042\u3063\u305f\u3089Slack\u3078\uff08\u305d\u306e\u65e5\u306e\u30e1\u30cb\u30e5\u30fc\u4ed8\u304d\uff09 ============
+const PAIN_WORDS = /\u75db|\u3044\u305f\u3044|\u3044\u305f\u304f|\u30a4\u30bf|\u3064\u3089|\u8f9b|\u3057\u3073\u308c|\u75fa\u308c|\u9055\u548c\u611f|\u816b\u308c|\u306f\u308c|\u637b\u632b|\u306d\u3093\u3056|\u30ba\u30ad|\u30d4\u30ea\u30d4\u30ea|\u5f35\u308a|\u306f\u308a\u611f|\u3060\u308b|\u3057\u3093\u3069|\u52d5\u304b\u306a|\u4e0a\u304c\u3089\u306a|\u3042\u304c\u3089\u306a/;
+function painAlert_(me, m, row) {
+  try {
+    const note = String(row['\u3072\u3068\u3053\u3068'] || '').trim();
+    if (!note || !PAIN_WORDS.test(note)) return;
+    // \u540c\u3058\u65e5\u306b\u540c\u3058\u5185\u5bb9\u3067\u4fdd\u5b58\u3057\u76f4\u3057\u3066\u3082\u3001\u901a\u77e5\u306f1\u56de\u3060\u3051
+    const cache = CacheService.getScriptCache();
+    const key = 'pain_' + me.id.slice(-12) + '_' + String(row['\u65e5\u4ed8']).replace(/\//g, '');
+    const sig = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, note));
+    if (cache.get(key) === sig) return;
+    cache.put(key, sig, 21600);
+    const c = content_(), st = c.stretch || {}, tr = c.train || {};
+    const t = code => code ? code + '\u300c' + ((st[code] || [])[0] || '') + '\u300d' : '';
+    const tt = code => code + '\u300c' + ((tr[code] || [])[0] || '') + '\u300d';
+    const plan = m ? (m['\u30d7\u30e9\u30f3'] || '') : '';
+    const trains = String(row['\u30c8\u30ec\u30fc\u30cb\u30f3\u30b0'] || '').split('\u30fb').filter(Boolean);
+    notify_('\ud83e\ude79 ' + (m ? m['\u540d\u524d'] : me.id) + '\u3055\u3093\uff08' + plan + '\uff09\u306e\u3072\u3068\u3053\u3068\u306b\u3001\u4f53\u306e\u4e0d\u8abf\u304c\u66f8\u304b\u308c\u3066\u3044\u307e\u3059\n'
+      + '\u65e5\u4ed8\uff1a' + row['\u65e5\u4ed8'] + '\uff08DAY' + row['DAY'] + '\u30fb\u7b2c' + row['\u9031'] + '\u9031\uff09\n'
+      + '\u30b9\u30c8\u30ec\u30c3\u30c1\uff1a' + ([t(row['\u30b9\u30c8\u30ec\u30c3\u30c1\u2460']), t(row['\u30b9\u30c8\u30ec\u30c3\u30c1\u2461'])].filter(Boolean).join('\uff0f') || '\u30c1\u30a7\u30c3\u30af\u306a\u3057') + '\n'
+      + '\u30c8\u30ec\u30fc\u30cb\u30f3\u30b0\uff1a' + (trains.length ? trains.map(tt).join('\uff0f') : '\u30c1\u30a7\u30c3\u30af\u306a\u3057') + '\n'
+      + '\u3072\u3068\u3053\u3068\uff1a' + note + '\n'
+      + '<' + ADMIN_URL + '|\u7ba1\u7406\u8005\u30da\u30fc\u30b8>\u3067\u524d\u5f8c\u306e\u8a18\u9332\u3082\u78ba\u8a8d\u3067\u304d\u307e\u3059');
+  } catch (e) { Logger.log('painAlert_\uff1a' + e.message); }
+}
+
+// \u7ba1\u7406\u8005\u30da\u30fc\u30b8\u7528\uff1a\u4eca\u65e5\u30fb\u6628\u65e5\u306e\u30e1\u30cb\u30e5\u30fc\u3092\u51fa\u3059\u305f\u3081\u306e\u756a\u53f7\u2192\u30bf\u30a4\u30c8\u30eb
+function adminMenu_() {
+  const c = content_(), st = {}, tr = {};
+  Object.keys(c.stretch || {}).forEach(k => { st[k] = c.stretch[k][0]; });
+  Object.keys(c.train || {}).forEach(k => { tr[k] = c.train[k][0]; });
+  return { stretch: st, train: tr, daily: (c.daily || []).map(d => [d[3], d[4]]), roadmap: (c.roadmap || []).map(r => [r.week, r.train]) };
+}
+
+// ============ \u7ba1\u7406\u30b7\u30fc\u30c8\u306e\u300c\u8a18\u9332\u306e\u4fee\u6b63\u300d\u30b9\u30a4\u30c3\u30c1 ============
+// \u4f1a\u54e1\u30b7\u30fc\u30c8\u306e\u300c\u8a18\u9332\u306e\u4fee\u6b63\u300d\u3092\u300c\u8a31\u53ef\u3059\u308b\u300d\u306b\u3057\u305f\u77ac\u9593\u306b\u3001\u300c\u8a18\u9332\u306e\u4fee\u6b63 \u671f\u9650\u300d\u307824\u6642\u9593\u5f8c\u3092\u5165\u308c\u308b\u3002
+// \u7a7a\u306b\u623b\u3059\u3068\u671f\u9650\u3082\u6d88\u3048\u3066\u3001\u3059\u3050\u9589\u3058\u308b\u3002\u30b7\u30fc\u30c8\u3092\u624b\u3067\u7de8\u96c6\u3057\u305f\u3068\u304d\u306b\u81ea\u52d5\u3067\u52d5\u304f\uff08\u30c8\u30ea\u30ac\u30fc\u306e\u8a2d\u5b9a\u306f\u4e0d\u8981\uff09\u3002
+function onEdit(e) {
+  try {
+    if (!e || !e.range) return;
+    const sh = e.range.getSheet();
+    if (sh.getName() !== SH.member) return;
+    if (e.range.getRow() < 2 || e.range.getNumRows() !== 1 || e.range.getNumColumns() !== 1) return;
+    const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+    const cFix = head.indexOf(FIX_HEAD[0]) + 1, cEnd = head.indexOf(FIX_HEAD[1]) + 1;
+    if (!cFix || !cEnd || e.range.getColumn() !== cFix) return;
+    const on = /\u8a31\u53ef\u3059\u308b/.test(String(e.range.getValue() || ''));
+    // \u65e5\u4ed8\u305d\u306e\u3082\u306e\u3067\u306f\u306a\u304f\u6587\u5b57\u5217\u3067\u5165\u308c\u308b\uff08\u3053\u306e\u30b7\u30fc\u30c8\u306e\u30bf\u30a4\u30e0\u30be\u30fc\u30f3\u306f America/Los_Angeles \u3067\u3001
+    // \u65e5\u4ed8\u3068\u3057\u3066\u5165\u308c\u308b\u3068\u30b9\u30af\u30ea\u30d7\u30c8\u5074\u306e\u65e5\u672c\u6642\u9593\u306817\u6642\u9593\u305a\u308c\u308b\u305f\u3081\uff09
+    const until = on ? Utilities.formatDate(new Date(Date.now() + 24 * 60 * 60 * 1000), TZ, 'yyyy/MM/dd HH:mm') : '';
+    sh.getRange(e.range.getRow(), cEnd).setValue(until);
+  } catch (err) { /* \u30b7\u30fc\u30c8\u306e\u7de8\u96c6\u305d\u306e\u3082\u306e\u306f\u6b62\u3081\u306a\u3044 */ }
+}
+
+// ============ \u70b9\u691c\uff08\u4f1a\u54e1\u30b7\u30fc\u30c8\u306e\u304a\u304b\u3057\u3044\u3068\u3053\u308d\u3092\u77e5\u3089\u305b\u308b\uff09 ============
+// \u306d\u3089\u3044\uff1a\u4eba\u304c\u6c17\u3065\u304f\u524d\u306b\u98df\u3044\u9055\u3044\u3092\u62fe\u3046\u3002\u554f\u984c\u306e\u3042\u308b\u884c\u3060\u3051 Slack \u306b\u51fa\u3057\u3001\u7121\u3051\u308c\u3070\u4f55\u3082\u9001\u3089\u306a\u3044\u3002
+// \u2462\u2463\u306f\u300c\u78ba\u8a8d\u3057\u305f\u65e5\u30fb\u30e1\u30e2\u300d\u306b\u4f55\u304b\u66f8\u3044\u3066\u3042\u308c\u3070\u77e5\u3089\u305b\u306a\u3044\uff08\u7406\u7531\u3092\u66f8\u3051\u3070\u6b62\u307e\u308b\uff09\u3002
+function healthCheck() {
+  const blocked = [], missing = [], gap = [], goalWait = [], fixLeft = [];
+  table_(SH.member).rows.forEach(r => {
+    const id = String(r['\u4f1a\u54e1ID'] || '');
+    if (!id || /^SAMPLE-/.test(id)) return;
+    const use = String(r['\u5229\u7528'] || '');
+    if (use === '\u505c\u6b62' || use === '\u7d42\u4e86') return;
+    const name = memberName_(r);
+    const paid = parseYmd_(fmtDate_(r['\u652f\u6255\u65e5\uff08\u8d77\u7b97\u65e5\uff09']));
+    const start = parseYmd_(fmtDate_(r['\u958b\u59cb\u65e5\uff08DAY1\uff09']));
+    const memo = String(r['\u78ba\u8a8d\u3057\u305f\u65e5\u30fb\u30e1\u30e2'] || '').trim();
+
+    // \u24ea \u300c\u8a18\u9332\u306e\u4fee\u6b63\u300d\u304c\u8a31\u53ef\u3059\u308b\u306e\u307e\u307e\u671f\u9650\u5207\u308c\uff08\u7d1b\u3089\u308f\u3057\u3044\u306e\u3067\u623b\u3059\uff09
+    if (/\u8a31\u53ef\u3059\u308b/.test(String(r['\u8a18\u9332\u306e\u4fee\u6b63'] || '')) && !fixOpen_(r)) {
+      fixLeft.push('\u2022 *' + sesc_(name) + '\u3055\u3093*\u3000\u300c\u8a18\u9332\u306e\u4fee\u6b63\u300d\u304c\u300c\u8a31\u53ef\u3059\u308b\u300d\u306e\u307e\u307e\u3067\u3059\u304c\u3001\u671f\u9650\u306f\u904e\u304e\u3066\u3044\u307e\u3059\uff08\u5b9f\u969b\u306b\u306f\u9589\u3058\u3066\u3044\u307e\u3059\uff09\u3002\u7a7a\u306b\u623b\u3057\u3066\u304f\u3060\u3055\u3044');
+    }
+    // \u2460 \u76ee\u6a19\u306f\u78ba\u5b9a\u3057\u3066\u3044\u308b\u306e\u306b\u300c\u627f\u8a8d\u5f85\u3061\u300d\uff1d\u672c\u4eba\u306f\u30c8\u30c3\u30d7\u30da\u30fc\u30b8\u306b\u5165\u308c\u306a\u3044\uff082026/11 \u52a0\u85e4\u3055\u3093\u306e\u4ef6\uff09
+    if (use === '\u627f\u8a8d\u5f85\u3061' && /\u78ba\u5b9a/.test(String(r['\u76ee\u6a19\u306e\u78ba\u8a8d'] || ''))) {
+      blocked.push('\u2022 *' + sesc_(name) + '\u3055\u3093*\u3000\u76ee\u6a19\u306f\u78ba\u5b9a\u6e08\u307f\u3067\u3059\u304c\u300c\u5229\u7528\u300d\u304c\u627f\u8a8d\u5f85\u3061\u3067\u3059\u3002\u30d7\u30e9\u30f3\u30fb\u5229\u7528\uff1d\u5229\u7528\u4e2d\u30fb\u652f\u6255\u65e5\u30fb\u958b\u59cb\u65e5\u306e4\u3064\u3092\u5165\u308c\u3066\u304f\u3060\u3055\u3044');
+    }
+    // \u2461 \u7ba1\u7406\u8005\u304c\u76ee\u6a19\u3092\u78ba\u8a8d\u3057\u3066\u3044\u306a\u3044\uff08\u4f1a\u54e1\u306f\u5f85\u3063\u3066\u3044\u308b\u72b6\u614b\uff09
+    if (/\u78ba\u8a8d\u5f85\u3061/.test(String(r['\u76ee\u6a19\u306e\u78ba\u8a8d'] || ''))) {
+      goalWait.push('\u2022 *' + sesc_(name) + '\u3055\u3093*\u3000\u76ee\u6a19\u306e\u78ba\u8a8d\u5f85\u3061\u3067\u3059\uff08<' + ADMIN_URL + '|\u7ba1\u7406\u8005\u30da\u30fc\u30b8>\u3067\u78ba\u5b9a\u3057\u3066\u304f\u3060\u3055\u3044\uff09');
+    }
+    // \u2462 \u5229\u7528\u4e2d\u30fb\u5352\u696d\u751f\u306a\u306e\u306b\u3001\u5165\u3063\u3066\u3044\u308b\u306f\u305a\u306e\u9805\u76ee\u304c\u7a7a
+    if (use === '\u5229\u7528\u4e2d' || use === '\u5352\u696d\u751f') {
+      const lack = ['\u30d7\u30e9\u30f3', '\u652f\u6255\u65e5\uff08\u8d77\u7b97\u65e5\uff09', '\u958b\u59cb\u65e5\uff08DAY1\uff09', '3\u30f6\u6708\u306e\u65e5\uff08\u652f\u6255\u65e5\u304b\u3089\uff09', '6\u30f6\u6708\u306e\u65e5\uff08\u652f\u6255\u65e5\u304b\u3089\uff09']
+        .filter(h => !String(r[h] || '').trim());
+      if (lack.length) missing.push('\u2022 *' + sesc_(name) + '\u3055\u3093*\u3000' + sesc_(lack.join('\u30fb')) + ' \u304c\u7a7a\u3067\u3059');
+    }
+    // \u2463 \u652f\u6255\u65e5\u3068\u958b\u59cb\u65e5\u306e\u305a\u308c\uff08\u539f\u56e0\uff09\u3068\u3001\u305d\u306e\u7d50\u679c\u304a\u304d\u308b\u3053\u3068\uff08\u6e2c\u5b9a\u306e\u5f8c\u308d\u5012\u3057\uff09\u3092\u307e\u3068\u3081\u30661\u4ef6\u306b\u3059\u308b
+    if (!memo) {
+      const notes = [];
+      if (paid && start) {
+        const d = Math.round((start - paid) / 864e5);
+        if (Math.abs(d) >= 8) notes.push('\u652f\u6255\u65e5 ' + ymd_(paid) + ' \uff0f \u958b\u59cb\u65e5 ' + ymd_(start) + '\uff08' + d + '\u65e5\u3061\u304c\u3044\uff09');
+      }
+      // \u3059\u3067\u306b\u5ef6\u9577\u304c\u6c7a\u307e\u3063\u305f\u4eba\u3068\u3001\u30b5\u30dd\u30fc\u30c8\u671f\u9650\u306a\u3057\u306e\u4eba\u306f\u5bfe\u8c61\u5916
+      if (!noLimit_(r) && !/\u5ef6\u9577\u3059\u308b/.test(String(r['\u5ef6\u9577\u5e0c\u671b'] || ''))) {
+        const st = guaranteeStart_(r), se = supportEnd_(r);
+        if (st && se) {
+          const total = String(r['\u30d7\u30e9\u30f3'] || '') === 'VIP' ? 26 : 13;
+          const je = new Date(st.getTime() + (total * 7 - 1) * 864e5);
+          const d = Math.round((je - se) / 864e5);
+          if (d >= 8) notes.push('\u30b5\u30dd\u30fc\u30c8\u7d42\u4e86 ' + ymd_(se) + ' \u306e\u3042\u3068\u3001' + ymd_(new Date(je.getTime() + 864e5)) + '\u301c \u306b\u5ef6\u9577\u4fdd\u8a3c\u306e\u6e2c\u5b9a\u3092\u304a\u9858\u3044\u3059\u308b\u3053\u3068\u306b\u306a\u308a\u307e\u3059\uff08' + d + '\u65e5\u3042\u3068\uff09');
+        }
+      }
+      if (notes.length) gap.push('\u2022 *' + sesc_(name) + '\u3055\u3093*\u3000' + notes.join('\n\u3000') + '\n\u3000\u7406\u7531\u3092\u300c\u78ba\u8a8d\u3057\u305f\u65e5\u30fb\u30e1\u30e2\u300d\u306b\u66f8\u304f\u3068\u3001\u3053\u306e\u77e5\u3089\u305b\u306f\u6b62\u307e\u308a\u307e\u3059');
+    }
+  });
+
+  const L = [];
+  if (blocked.length) L.push('*\u4f1a\u54e1\u30b5\u30a4\u30c8\u306b\u5165\u308c\u306a\u3044\u72b6\u614b\u306e\u65b9\uff08' + blocked.length + '\u540d\uff09*\n' + blocked.join('\n'));
+  if (fixLeft.length) L.push('*\u300c\u8a18\u9332\u306e\u4fee\u6b63\u300d\u304c\u958b\u3044\u305f\u307e\u307e\u306b\u898b\u3048\u307e\u3059\uff08' + fixLeft.length + '\u540d\uff09*\n' + fixLeft.join('\n'));
+  if (missing.length) L.push('*\u4f1a\u54e1\u30b7\u30fc\u30c8\u306b\u7a7a\u306e\u9805\u76ee\u304c\u3042\u308a\u307e\u3059\uff08' + missing.length + '\u540d\uff09*\n' + missing.join('\n'));
+  if (goalWait.length) L.push('*\u76ee\u6a19\u306e\u78ba\u8a8d\u5f85\u3061\uff08' + goalWait.length + '\u540d\uff09*\n' + goalWait.join('\n'));
+  if (gap.length) L.push('*\u65e5\u4ed8\u306e\u305a\u308c\u3067\u56f0\u308a\u305d\u3046\u306a\u65b9\uff08' + gap.length + '\u540d\uff09*\n' + gap.join('\n'));
+
+  if (!L.length) { Logger.log('\u70b9\u691c\uff1a\u77e5\u3089\u305b\u308b\u3053\u3068\u306f\u3042\u308a\u307e\u305b\u3093'); return; }
+  notify_(':mag: *\u4f1a\u54e1\u30b7\u30fc\u30c8\u306e\u70b9\u691c\uff08' + ymd_(new Date()) + '\uff09*\n\u76f4\u3057\u305f\u307b\u3046\u304c\u3088\u3044\u3068\u3053\u308d\u304c\u898b\u3064\u304b\u308a\u307e\u3057\u305f\u3002\n\n' + L.join('\n\n'));
+}
 
 // ============ \u7ba1\u7406\u8005 ============
 function checkAdmin_(req) {
@@ -833,7 +1055,7 @@ function checkAdmin_(req) {
   }
   throw new Error('admin_denied');
 }
-
+ 
 function adminData_(req) {
   checkAdmin_(req);
   const recs = table_(SH.record).rows, photos = table_(SH.photo).rows, monthRows = table_(SH.month).rows;
@@ -850,7 +1072,7 @@ function adminData_(req) {
   });
   return { ok: true, today: today, members: members, menu: adminMenu_(), sheetUrl: ss_().getUrl() };
 }
-
+ 
 // \u76ee\u6a19\u306e\u78ba\u8a8d\uff08\u78ba\u5b9a\u30fb\u898b\u76f4\u3057\u3092\u304a\u9858\u3044\u30fb\u9762\u8ac7\u3067\u76f8\u8ac7\uff09\u3092\u7ba1\u7406\u8005\u30da\u30fc\u30b8\u304b\u3089\u8a18\u9332\u3059\u308b
 function adminGoal_(req) {
   checkAdmin_(req);
@@ -873,19 +1095,19 @@ function adminGoal_(req) {
   }
   return { ok: true };
 }
-
+ 
 function adminPhoto_(req) {
   checkAdmin_(req);
   return { ok: true, dataUrl: thumb_(String(req.fileId || '')) };
 }
-
+ 
 // ============ \u521d\u671f\u8a2d\u5b9a\uff08\u6700\u521d\u306b1\u56de\u3060\u3051\u5b9f\u884c\uff09 ============
 function setup() {
   const ss = ss_();
   const step = (label, fn) => { try { fn(); Logger.log('OK  ' + label); } catch (e) { Logger.log('NG  ' + label + '\uff1a' + e.message); } };
   step('\u30d7\u30ed\u30d1\u30c6\u30a3\u306e\u67a0', () => ['LINE_CHANNEL_ID', 'ADMIN_KEY', 'ADMIN_LINE_IDS', 'ANTHROPIC_API_KEY', 'LINE_MESSAGING_TOKEN', 'SLACK_WEBHOOK_URL'].forEach(k => { if (prop_(k) === null) PropertiesService.getScriptProperties().setProperty(k, ''); }));
   step('\u898b\u51fa\u3057\u306e\u8ffd\u52a0', () => {
-    ensureHeaders_(SH.member, ['\u76ee\u6a19\u306e\u671f'].concat(JUDGE_HEAD, REMIND_HEAD, ['\u30b5\u30dd\u30fc\u30c8\u671f\u9650']));
+    ensureHeaders_(SH.member, ['\u76ee\u6a19\u306e\u671f'].concat(JUDGE_HEAD, REMIND_HEAD, ['\u30b5\u30dd\u30fc\u30c8\u671f\u9650'], FIX_HEAD));
     ensureHeaders_(SH.goalLog, GOAL_HEAD);
     ensureHeaders_(SH.record, ['\u65e5\u4ed8', '\u4f1a\u54e1ID', '\u540d\u524d', 'DAY', '\u9031', '\u30b9\u30c8\u30ec\u30c3\u30c1\u2460', '\u30b9\u30c8\u30ec\u30c3\u30c1\u2461', '\u30c8\u30ec\u30fc\u30cb\u30f3\u30b0', '\u898b\u305f\u52d5\u753b', '\u93e1\u30c1\u30a7\u30c3\u30af', '\u8a18\u93321', '\u8a18\u93322', '\u8a18\u93323', '\u3072\u3068\u3053\u3068', '\u4fdd\u5b58\u65e5\u6642', '\u76ee\u6a191 \u3044\u307e', '\u76ee\u6a192 \u3044\u307e', '\u76ee\u6a193 \u3044\u307e']);
     ensureHeaders_(SH.photo, ['\u64ae\u5f71\u65e5', '\u4f1a\u54e1ID', '\u540d\u524d', 'DAY', '\u30bf\u30a4\u30df\u30f3\u30b0', '\u6b63\u9762\u306e\u5199\u771f', '\u6a2a\u5411\u304d\u306e\u5199\u771f', '\u62c5\u5f53\u30b3\u30e1\u30f3\u30c8']);
@@ -899,6 +1121,7 @@ function setup() {
     put('\u5229\u7528', ['\u627f\u8a8d\u5f85\u3061', '\u5229\u7528\u4e2d', '\u5352\u696d\u751f', '\u7d42\u4e86', '\u505c\u6b62']);
     put('\u5ef6\u9577\u5e0c\u671b', ['\u5ef6\u9577\u3059\u308b', '\u5ef6\u9577\u3057\u306a\u3044', '\u672a\u78ba\u8a8d']);
     put('\u30b5\u30dd\u30fc\u30c8\u671f\u9650', ['\u306a\u3057']);
+    put('\u8a18\u9332\u306e\u4fee\u6b63', ['\u8a31\u53ef\u3059\u308b']);
     put('\u5352\u696d\u751f\u30b3\u30df\u30e5\u30cb\u30c6\u30a3\u53c2\u52a0\u5e0c\u671b', ['\u53c2\u52a0\u3059\u308b', '\u53c2\u52a0\u3057\u306a\u3044', '\u672a\u78ba\u8a8d']);
     put('\u76ee\u6a19\u306e\u78ba\u8a8d', GOAL_CHECK);
     ms.setFrozenColumns(2);
@@ -927,10 +1150,10 @@ function setup() {
   CacheService.getScriptCache().removeAll(['c0', 'c1', 'c2', 'c3', 'cn']);
   Logger.log('setup \u5b8c\u4e86');
 }
-
+ 
 /** \u52d5\u753b\u3084\u30ed\u30fc\u30c9\u30de\u30c3\u30d7\u3092\u76f4\u3057\u305f\u3042\u3068\u3001\u3059\u3050\u30b5\u30a4\u30c8\u306b\u53cd\u6620\u3057\u305f\u3044\u3068\u304d\u306b\u5b9f\u884c */
 function clearCache() { CacheService.getScriptCache().removeAll(['c0', 'c1', 'c2', 'c3', 'cn']); }
-
+ 
 // ============ \u5171\u901a\u306e\u9053\u5177 ============
 function ss_() { return SpreadsheetApp.openById(SHEET_ID); }
 function prop_(k) { return PropertiesService.getScriptProperties().getProperty(k); }
@@ -950,7 +1173,7 @@ function fmtDateTime_(v) {
   return String(v).trim().replace(/-/g, '/');
 }
 function fileId_(v) { const m = String(v || '').match(/[-\w]{25,}/); return m ? m[0] : ''; }
-
+ 
 function table_(name) {
   const sh = ss_().getSheetByName(name);
   if (!sh) return { rows: [], col: {} };
@@ -960,7 +1183,7 @@ function table_(name) {
   const rows = vals.slice(1).map((r, i) => { const o = { _row: i + 2 }; head.forEach((h, j) => { if (h) o[h] = r[j]; }); return o; });
   return { rows: rows, col: col, head: head, sheet: sh };
 }
-
+ 
 // 1\u5217\u76ee\u304c\u7a7a\u3044\u3066\u3044\u308b\u4e00\u756a\u4e0a\u306e\u884c\u306b\u66f8\u304f\uff08ARRAYFORMULA \u306e\u5217\u306b\u306f\u66f8\u304d\u8fbc\u307e\u306a\u3044\uff09
 function appendRow_(name, obj) {
   const t = table_(name);
@@ -969,7 +1192,7 @@ function appendRow_(name, obj) {
   const rowNo = t.rows[idx]._row;
   t.head.forEach((h, j) => { if (h && obj[h] !== undefined && obj[h] !== '') t.sheet.getRange(rowNo, j + 1).setValue(obj[h]); });
 }
-
+ 
 function upsert_(name, pred, obj) {
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
@@ -983,9 +1206,9 @@ function upsert_(name, pred, obj) {
     }
   } finally { lock.releaseLock(); }
 }
-
+ 
 function findMember_(id) { return table_(SH.member).rows.find(r => String(r['\u4f1a\u54e1ID']) === id); }
-
+ 
 function updateMember_(id, upd) {
   const t = table_(SH.member);
   const r = t.rows.find(x => String(x['\u4f1a\u54e1ID']) === id);
@@ -993,13 +1216,13 @@ function updateMember_(id, upd) {
   Object.keys(upd).forEach(h => { if (t.col[h] !== undefined) t.sheet.getRange(r._row, t.col[h] + 1).setValue(upd[h]); });
   return true;
 }
-
+ 
 function ensureHeaders_(name, heads) {
   const sh = ss_().getSheetByName(name) || ss_().insertSheet(name);
   const cur = sh.getLastColumn() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String) : [];
   heads.forEach(h => { if (cur.indexOf(h) < 0) { cur.push(h); sh.getRange(1, cur.length).setValue(h); } });
 }
-
+ 
 function photoRoot_() {
   const id = prop_('PHOTO_FOLDER_ID');
   if (id) { try { return DriveApp.getFolderById(id); } catch (e) {} }
@@ -1008,10 +1231,11 @@ function photoRoot_() {
   PropertiesService.getScriptProperties().setProperty('PHOTO_FOLDER_ID', f.getId());
   return f;
 }
-
+ 
 function memberFolder_(id, name) {
   const base = photoRoot_();
   const label = (name ? name + '_' : '') + id.slice(-6);
   const it = base.getFoldersByName(label);
   return it.hasNext() ? it.next() : base.createFolder(label);
 }
+ 

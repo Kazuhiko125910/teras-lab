@@ -22,7 +22,7 @@ const S = {
   view: 'today', auth: {}, demo: false, data: null, today: null, day: 0, week: 0,
   form: null, watched: new Set(), photoCache: {}, cmp: [], cmpSide: 'side', chart: 0, sel: null,
   chat: [{ r: 'bot', t: 'こんにちは、食事サポートです🍚\n食べたものの写真か、内容を送ってください。主食・主菜・副菜のバランスと、次の一食のヒントを返します。' }],
-  work: null, ws: -1, busy: false, rv: null
+  work: null, ws: -1, busy: false, rv: null, fix: null
 };
 
 // ---------- 通信 ----------
@@ -147,6 +147,9 @@ const mStart = () => parseD(S.data.member.start);
 // 着金の確認からリンクを渡すまで、また会員が登録するまでに日が空くことがあるため、運用に合わせて開始日から数える。
 // ※ サポート期間（3ヶ月・6ヶ月の日）と受講期間の終わりは、契約書どおり支払日（起算日）から計算されたシートの値を使う。
 const gStart = () => parseD(S.data.member.start) || parseD(S.data.member.paid);
+// 記録の修正モード：管理シートで「記録の修正」を許可した24時間だけ、過去の日を直せる
+const fixOpen = () => { const u = parseD(S.data.member.fixUntil); return !!(u && u.getTime() > Date.now()); };
+const dayDate = n => { const st = mStart(); return st ? addDays(st, n - 1) : null; };
 const gDay = () => { const st = gStart(); return st ? dayDiff(S.today, st) + 1 : 0; };
 const gWeek = () => { const d = gDay(); return d >= 1 ? Math.ceil(d / 7) : 0; };
 const monthDate = n => { const st = mStart(); return st ? addMonths(st, n) : null; };
@@ -250,6 +253,7 @@ function route() {
   else if (md_ === 'work') html = vWork();
   else if (md_ === 'waiting') html = vWaiting();
   else if (md_ === 'ended') html = vEnded();
+  else if (S.fix) html = vFix();
   else {
     const v = S.view;
     if (v === 'review') html = vReview();
@@ -518,6 +522,34 @@ function vToday() {
   <button type="button" class="save" id="save" ${S.busy ? 'disabled' : ''}>${S.form.saved ? '今日の記録を更新する' : '今日の記録を保存'} <span class="p num">${done}/${total}</span></button>`;
 }
 
+// 過去の日を直す画面（記録の修正モードのあいだだけ）
+function vFix() {
+  const nDay = S.fix, d = dayDate(nDay), m = S.data.member;
+  const P = S.P = plan(nDay);
+  const trainItems = P.train.map(c => { const T = C().train[c]; return T ? { k: 't' + c, code: c, t: T[0], link: T[1], s: '', lvl: T[2], alt: T[3] } : null; }).filter(Boolean);
+  const goalFields = m.goal.targets.map((t, i) => ({ t, i })).filter(x => S.goalLink[x.i] < 0);
+  const until = parseD(m.fixUntil);
+  return `<section class="card msgcard" style="text-align:left">
+    <h2>DAY ${nDay}（${d ? md(d) : ''}）を直しています</h2>
+    <p>その日にやったことにチェックを入れて、下の「この日の記録を保存」を押してください。${until ? md(until) + ' ' + String(until.getHours()).padStart(2, '0') + ':' + String(until.getMinutes()).padStart(2, '0') + ' まで直せます。' : ''}</p>
+    <p style="text-align:center;margin-top:10px"><button type="button" class="btn ghost" id="fix-cancel">やめて今日の画面に戻る</button></p>
+  </section>
+  <section class="sec"><div class="sec-h"><h2>からだ</h2><span class="aside">その日のストレッチ2本</span></div><div class="card">${P.body.map(row).join('') || '<div class="note">この日のストレッチはありません。</div>'}</div></section>
+  ${trainItems.length ? `<section class="sec"><div class="sec-h"><h2>トレーニング</h2></div><div class="card">${trainItems.map(row).join('')}</div></section>` : ''}
+  <section class="sec"><div class="sec-h"><h2>鏡チェック</h2></div><div class="card">
+    <div class="item"><button type="button" class="check" aria-pressed="${!!S.form.mirror}" aria-label="鏡チェック" data-mirror="○">${tick}</button><div><div class="t">鏡チェック</div></div></div>
+    <div class="feel" role="group" aria-label="その日の姿勢の感じ">${['◎ いい感じ', '○ ふつう', '△ 崩れ気味'].map(x => `<button type="button" data-mirror="${x[0]}" aria-pressed="${S.form.mirror === x[0]}">${x}</button>`).join('')}</div>
+  </div></section>
+  <section class="sec"><div class="sec-h"><h2>わたしの記録</h2><span class="aside">わかる項目だけでOK</span></div>
+  <div class="card"><div class="fields">
+    ${S.fields.map((f, i) => f.range ? `<div class="field"><label for="f-${i}">${esc(f.label)} <span class="num" id="o-${i}">${S.form.v[i] === '' ? '—' : S.form.v[i]} / 10</span></label><input type="range" id="f-${i}" min="0" max="10" step="1" value="${S.form.v[i] === '' ? 0 : S.form.v[i]}" data-f="${i}"></div>`
+      : `<div class="field"><label for="f-${i}">${esc(f.label)} <span>${esc(f.unit)}</span></label><input type="number" inputmode="decimal" id="f-${i}" step="any" value="${esc(S.form.v[i])}" data-f="${i}"></div>`).join('')}
+    ${goalFields.map(({ t, i }) => `<div class="field"><label for="g-${i}">${esc(nameOf(t.label))} <span>卒業目標・測ったときだけ</span></label><input type="number" inputmode="decimal" id="g-${i}" step="any" value="${esc(S.form.g[i])}" data-g="${i}"></div>`).join('')}
+    <div class="field"><label for="f-note">ひとこと <span>任意</span></label><textarea id="f-note" placeholder="体の変化、気づいたことなど">${esc(S.form.note)}</textarea></div>
+  </div></div></section>
+  <button type="button" class="save" id="save" ${S.busy ? 'disabled' : ''}>この日の記録を保存</button>`;
+}
+
 function vWaiting() {
   const first = C().lectures.filter(l => l.week === 0 && /^0-/.test(l.code) && l.link);
   return `<section class="card msgcard"><img src="logo-full.webp" alt="Teras Lab. RESHAPE" style="width:160px"><h2>目標の登録ありがとうございます</h2><p>いま担当がプランと開始日を設定しています。準備ができると、毎日のメニューがここに表示されます。もうしばらくお待ちください。</p></section>
@@ -607,7 +639,7 @@ function vLog() {
     <div class="row"><span>見た動画</span><span>${esc(r.watched || '—')}</span></div>
     <div class="row"><span>鏡チェック</span><span>${esc(r.mirror || '—')}</span></div>
     ${S.fields.map((f, i) => `<div class="row"><span>${esc(f.label)}</span><span class="num">${r.v[i] ?? '—'} ${esc(f.unit)}</span></div>`).join('')}
-    ${r.note ? `<div class="row"><span>ひとこと</span><span>${esc(r.note)}</span></div>` : ''}` : '<div class="row"><span>記録なし</span></div>'}</div>` : '';
+    ${r.note ? `<div class="row"><span>ひとこと</span><span>${esc(r.note)}</span></div>` : ''}` : '<div class="row"><span>記録なし</span></div>'}${fixOpen() && s >= 1 && s <= S.day ? `<div class="row" style="justify-content:center"><button type="button" class="btn ghost" data-fix="${s}">この日を直す</button></div>` : ''}</div>` : '';
   const badges = [[7, '1週間'], [21, '3週間'], [30, '1ヶ月'], [60, '2ヶ月'], [91, '折り返し'], [120, '4ヶ月'], [150, '5ヶ月'], [182, '完走']];
   const series = S.fields.map((f, i) => ({ f, i, pts: S.data.records.map(r => { const d = parseD(r.date); return r.v[i] != null && d ? [dayDiff(d, st) + 1, r.v[i]] : null; }).filter(Boolean).sort((a, b) => a[0] - b[0]) }));
   const cur = series[S.chart] || series[0];
@@ -905,13 +937,41 @@ async function saveGoal() {
 }
 
 // ---------- 記録の保存 ----------
+// その日の記録をフォームに読み込む（過去の日を直すとき用。数値は前日からの持ち越しをしない）
+function formFor(rec) {
+  const m = S.data.member;
+  S.form = {
+    checks: {}, mirror: rec ? rec.mirror : '', note: rec ? rec.note : '',
+    v: S.fields.map(() => ''), g: m.goal.targets.map(() => ''), saved: !!rec
+  };
+  if (rec) {
+    S.fields.forEach((f, i) => { if (rec.v[i] != null) S.form.v[i] = rec.v[i]; });
+    m.goal.targets.forEach((t, i) => { if (rec.g[i] != null) S.form.g[i] = rec.g[i]; });
+    if (rec.s1) S.form.checks.s1 = true; if (rec.s2) S.form.checks.s2 = true;
+    String(rec.train || '').split('・').filter(Boolean).forEach(c => S.form.checks['t' + c] = true);
+    String(rec.watched || '').split('・').filter(Boolean).forEach(c => S.form.checks['l' + c] = true);
+  }
+}
+function startFix(nDay) {
+  const d = dayDate(nDay); if (!d) return;
+  S.fixPrev = S.form; S.fix = nDay;
+  formFor(S.data.records.find(r => r.date === fmt(d)));
+  route(); scrollTo(0, 0);
+}
+function endFix(backTo) {
+  S.fix = null;
+  if (S.fixPrev) { S.form = S.fixPrev; S.fixPrev = null; }
+  S.view = backTo || 'log'; route(); scrollTo(0, 0);
+}
+
 async function saveDay(quiet) {
   if (S.busy) return;
-  const P = S.mode === 'grad' ? gradPlan() : (S.P || plan(S.day));
+  const P = S.fix ? plan(S.fix) : (S.mode === 'grad' ? gradPlan() : (S.P || plan(S.day)));
   const f = S.form;
   const trained = P.train.filter(c => f.checks['t' + c]);
   const watched = Object.keys(f.checks).filter(k => k[0] === 'l' && f.checks[k]).map(k => k.slice(1));
-  const data = { date: fmt(S.today), day: Math.max(S.day, 0), week: S.week, s1: f.checks.s1 && P.D ? P.D[3] : '', s2: f.checks.s2 && P.D ? P.D[4] : '', train: trained, watched, mirror: f.mirror,
+  const theDay = S.fix ? dayDate(S.fix) : S.today;
+  const data = { date: fmt(theDay), day: S.fix ? S.fix : Math.max(S.day, 0), week: S.fix ? Math.ceil(S.fix / 7) : S.week, s1: f.checks.s1 && P.D ? P.D[3] : '', s2: f.checks.s2 && P.D ? P.D[4] : '', train: trained, watched, mirror: f.mirror,
     v: f.v.map(x => x === '' || x == null ? null : Number(x)), g: f.g.map(x => x === '' || x == null ? null : Number(x)), note: f.note };
   S.busy = true; route();
   try {
@@ -919,14 +979,19 @@ async function saveDay(quiet) {
     const rec = { date: data.date, day: data.day, s1: data.s1, s2: data.s2, train: trained.join('・'), watched: watched.join('・'), mirror: data.mirror, v: data.v, g: data.g, note: data.note };
     const i = S.data.records.findIndex(r => r.date === rec.date); if (i >= 0) S.data.records[i] = rec; else S.data.records.push(rec);
     watched.forEach(c => S.watched.add(c));
-    const first = !f.saved; f.saved = true; S.busy = false; route();
+    const first = !f.saved; f.saved = true; S.busy = false;
+    if (S.fix) { const nDay = S.fix; endFix('log'); toast('DAY' + nDay + ' の記録を保存しました'); return; }
+    route();
     if (quiet) toast(quiet);
     else if (first) celebrate();
     else toast('今日の記録を更新しました');
   } catch (e) {
     S.busy = false; route();
     const msg = String(e.message || e);
-    if (/date_changed/.test(msg)) { toast('日付が変わりました。今日の画面を読み込み直します'); setTimeout(() => location.reload(), 1800); return; }
+    if (/date_changed/.test(msg)) {
+      if (S.fix) { toast('この日はもう直せません。担当にご連絡ください'); return; }
+      toast('日付が変わりました。今日の画面を読み込み直します'); setTimeout(() => location.reload(), 1800); return;
+    }
     if (/course_over/.test(msg)) { toast('受講期間が終了したため保存できません'); return; }
     toast('保存できませんでした。通信を確認してもう一度押してください');
   }
@@ -1024,6 +1089,8 @@ document.addEventListener('click', async e => {
   if (t.dataset.v) { S.view = t.dataset.v; route(); scrollTo(0, 0); return; }
   if (t.dataset.k) { S.form.checks[t.dataset.k] = !S.form.checks[t.dataset.k]; route(); return; }
   if (t.dataset.mirror) { S.form.mirror = t.classList.contains('check') ? (S.form.mirror ? '' : '○') : (S.form.mirror === t.dataset.mirror ? '' : t.dataset.mirror); route(); return; }
+  if (t.dataset.fix) { startFix(+t.dataset.fix); return; }
+  if (t.id === 'fix-cancel') { endFix('log'); return; }
   if (t.dataset.day) { S.sel = +t.dataset.day; route(); return; }
   if (t.dataset.chart) { S.chart = +t.dataset.chart; route(); return; }
   if (t.dataset.side) { S.cmpSide = t.dataset.side; route(); return; }
