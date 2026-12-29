@@ -217,7 +217,13 @@ function fixUntil_(r) {
   const d = new Date(String(v).replace(/-/g, '/'));
   return isNaN(d.getTime()) ? null : d;
 }
-function fixOpen_(r) { const u = fixUntil_(r); return !!(u && u.getTime() > Date.now()); }
+// 「記録の修正」が「許可する」で、かつ期限が未来のときだけ開いている。
+// どちらか一方を空にすれば、その場で閉じる（手で閉じたいときは、どちらを消してもよい）。
+function fixOpen_(r) {
+  if (!/許可する/.test(String((r && r['記録の修正']) || ''))) return false;
+  const u = fixUntil_(r);
+  return !!(u && u.getTime() > Date.now());
+}
 
 // 延長保証の「記録した日」：ストレッチかトレーニングを実施し、その日のうちに保存した日（契約書 第9条第2項）
 function countable_(r) {
@@ -978,10 +984,24 @@ function fixSwitch_(e) {
     // 日付として入れるとスクリプト側の日本時間と17時間ずれるため）
     const until = on ? Utilities.formatDate(new Date(Date.now() + 24 * 60 * 60 * 1000), TZ, 'yyyy/MM/dd HH:mm') : '';
     sh.getRange(e.range.getRow(), cEnd).setValue(until);
-  } catch (err) { /* シートの編集そのものは止めない */ }
+  } catch (err) { Logger.log('fixSwitch_ でエラー：' + (err && err.message)); } // シートの編集そのものは止めない
 }
 function onSheetEdit(e) { fixSwitch_(e); } // インストール型トリガーから呼ばれる
 function onEdit(e) { fixSwitch_(e); }      // スプレッドシートに紐づけた場合の簡易トリガー用（いまは動かない）
+
+/** 調べる用：トリガーの有無と、スイッチの処理が通るかをログに出す（シートは5行目＝サンプルで試す） */
+function checkFixSetup() {
+  const ts = ScriptApp.getProjectTriggers().map(t => t.getHandlerFunction() + '（' + t.getEventType() + '）');
+  Logger.log('① いまあるトリガー：' + (ts.length ? ts.join(' ／ ') : '【なし】← setupFixTrigger を実行してください'));
+  const sh = ss_().getSheetByName(SH.member);
+  const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  const cFix = head.indexOf(FIX_HEAD[0]) + 1, cEnd = head.indexOf(FIX_HEAD[1]) + 1;
+  Logger.log('② 列の場所：「' + FIX_HEAD[0] + '」=' + (cFix || '見つからない') + '列目／「' + FIX_HEAD[1] + '」=' + (cEnd || '見つからない') + '列目');
+  if (!cFix || !cEnd) return;
+  Logger.log('③ 5行目のいまの値：' + sh.getRange(5, cFix).getValue() + ' ／ 期限：' + sh.getRange(5, cEnd).getValue());
+  fixSwitch_({ range: sh.getRange(5, cFix) }); // 切り替えたときと同じ処理を手で走らせる
+  Logger.log('④ 処理を走らせたあとの期限：' + sh.getRange(5, cEnd).getValue() + '　← 日時が出ていれば処理は正常。あとはトリガーだけの問題');
+}
 
 /** 初回だけ実行：シートの編集を見張るトリガーを作る（すでにあれば何もしない） */
 function setupFixTrigger() {
